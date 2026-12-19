@@ -2,7 +2,9 @@
 PR #308401 (c199da78f61f60dc7e87a92292e152b56d0ba094, Apache-2.0).
 Adds a real-plane test for growth up to (21/20)^p, rational tangent bounds,
 cyclic seam propagation, live prefix compaction and final integer interval tests.
-Also determines the local window in a for sinks through period 152 at fixed b.
+Also determines the local window in a for sinks through period 154 at fixed b.
+This revision uses bulk periodic intersections, postpones refinement splits
+and checks the entire parameter range also at periods 153 and 154.
 The plane reduction and idea of a scalar projection are adapted from rongou
 #297454. The marked phase is due to laurilehtinen #242178.
 
@@ -942,7 +944,7 @@ def solve(X, F, t, tol=None, depth=None, gl=None):
     """past and future phases with splits, at most depth times in a row; t = number of sites in F.  A mark box wider than tol is split too"""
     done = []
     j = np.arange(len(t))
-    depth = depth or CLOSING
+    depth = CLOSING if depth is None else depth
     halves = []
     for left in range(depth, -1, -1):  # no splits in the last turn
         X, i, Z, k = fold(X, 99 if left else 0, gl)
@@ -1017,8 +1019,18 @@ def tile(X, m, p, m2, n2):
     r = arr((P, n), XB)
     Y = C + V
     j = np.arange(n)
-    for i in range(L):
-        k = (i - m) % p
+    # Use the oldest row as residue zero. Rows before min(p) visit
+    # distinct slots in every column. Compute these intersections in bulk.
+    first = min(int(p.min()), L)
+    s = slice(0, first)
+    lo[s] = mx(-XB, Y[s] - R[s] - PAD)
+    hi[s] = mn(XB, Y[s] + R[s] + PAD)
+    w = R[s] < XB
+    c[s] = np.where(w, C[s], 0)
+    v[s] = np.where(w, V[s], 0)
+    r[s] = mn(R[s], XB)
+    for i in range(first, L):
+        k = i % p
         lo[k, j] = mx(lo[k, j], Y[i] - R[i] - PAD)
         hi[k, j] = mn(hi[k, j], Y[i] + R[i] + PAD)
         w = R[i] < r[k, j]
@@ -1029,7 +1041,7 @@ def tile(X, m, p, m2, n2):
     c2, r2 = box(lo, mx(hi, lo))
     w = (r2 < r) & (r > 1e-6)
     c, v, r = np.where(w, c2, c), np.where(w, 0, v), np.where(w, r2, r)
-    idx = np.arange(-m2, n2 + 1)[:, None] % p[ok]
+    idx = np.arange(m-m2, m+n2+1)[:, None] % p[ok]
     u = arr((m2 + n2 + 1, n), 1.0)
     u[:m2] = PAST[m2:0:-1, None]
     u[m2+1:] = AHEAD[1:n2+1,None]
@@ -1076,7 +1088,7 @@ def regrid(X):
 def close(X, m, p, rnd, N):
     """one round for candidates of period p (one value per column): a longer periodic window; returns the survivors"""
     ST["close%d" % min(rnd, 9)] += len(p)
-    m2 = m + (6, 12, 24)[rnd] if rnd < 3 else 2 * N
+    m2 = m + (6, 12, 24)[rnd] if rnd < 3 else N + 32 if rnd < 6 else 2 * N
     n2 = len(X[0]) - m - 1 if rnd < 3 else N
     i = max(m - m2, 0)
     X, j = tile(tuple(z[i:] for z in X), m - i, p, m2, n2)
@@ -1091,7 +1103,7 @@ def close(X, m, p, rnd, N):
     Q = arr((9, len(p)))
     Q[6] = p
     Q[8] = widest(X, m, p)[1] if rnd > 2 else 0
-    X, F, _ = solve(tuple(z[: m + 1] for z in X) + (Q,), tuple(z[m + 1 :] for z in X), np.full(len(p), n2))
+    X, F, _ = solve(tuple(z[: m + 1] for z in X) + (Q,), tuple(z[m + 1 :] for z in X), np.full(len(p), n2), depth=0 if rnd==0 else CLOSING)
     Q = X[4]
     p = Q[6].astype(int)
     X = tuple(np.vstack([z, w]) for z, w in zip(X, F))
@@ -1106,13 +1118,19 @@ def close(X, m, p, rnd, N):
     return X, m, p
 
 
-def meets(X, F, t, p, o):
+def meets(X, F, t, p, o, available=0):
     """those of the columns o whose first boxes meet the boxes p sites later.  X: the sites up to the mark (m rows), F: the t sites after it"""
     m = len(X[0])
     for i in range(8):
         if not len(o):
             break
         k = i + p
+        if i < available:
+            # Growth guarantees this much overlap in every selected column.
+            Y, k = (X, k) if k < m else (F, k - m)
+            keep = ab((X[0][i, o] - Y[0][k, o]) + (X[1][i, o] - Y[1][k, o])) <= (X[2][i, o] + Y[2][k, o]) * UP + 1e-15
+            o = o[keep]
+            continue
         z = t[o] > k - m  # does the site k exist?  It is a row of X for k < m, else the row k - m of F
         if not z.any():
             break
@@ -1271,16 +1289,16 @@ def search(N, verbose=False):
     while (
         size
     ):  # keys: (0, number of sites up to the mark, 0 = before the past phase or 1 = before the future pass) or (round, mark row, length)
-        if len(refs) >= 90:
+        if len(refs) >= 80:
             compact()
-        big = [k for k in size if size[k] >= (CHUNK // 4 if k[0] > 3 else W)]
+        big = [k for k in size if size[k] >= (CHUNK // 2 if k[0] > 3 else W)]
         key = max(big) if big else min(size)
         X = cat(pool.pop(key))
         n = size.pop(key)
         total -= n
         rnd, m, k = key
         ST["batches"] += 1
-        w = CHUNK // 4 if rnd > 3 else W
+        w = CHUNK // 2 if rnd > 3 else W
         if n > w:
             push(key, take(X, slice(w, None)))
             X = take(X, slice(0, w))
@@ -1356,7 +1374,12 @@ def search(N, verbose=False):
             for p in range(int(q.min()) + 1, int(top.max()) + 1):
                 o = np.flatnonzero((q < p) & (p <= top))
                 ST["pairs"] += len(o)
-                o = meets(X, Y, t, p, o)
+                if not len(o):
+                    continue
+                # All unfinished columns have L>=p+LATE, completed ones
+                # have L>=LM or use the early rule L>=N-4.
+                overlap = (N-4 if m >= 37 else LM) - p
+                o = meets(X, Y, t, p, o, min(LATE, overlap))
                 if len(o):
                     T = int(t[o].max())
                     n2 = -(-T // PN) * PN
@@ -1567,8 +1590,8 @@ def project():
     for ps, m, X in LEFT:
         keep = []
         for j, p in enumerate(ps):
-            # The window statement stops at 152. Above it, test only the exact map.
-            S = SHIFT if p < 152 else INNER if p == 152 else Fraction(0)
+            # Only period 152 has a sink inside the wider slab.
+            S = INNER if p == 152 else SHIFT
             if not separate(X, int(m), int(p), j, S):
                 keep.append(j)
         if keep:
@@ -1876,7 +1899,7 @@ def main():
     if LEFT:
         raise SystemExit("undecided columns for the periods %s" % sorted({int(q) for p, _, _ in LEFT for q in p}))
     print("classical multipliers: spectral radius > (21/20)^p for all real cycles of period p <= %d" % N)
-    print("b=3/10, distance to a sink through p=152 in [L,L+1e-61), L =", LOWER)
+    print("b=3/10, distance to a sink through p=154 in [L,L+1e-61), L =", LOWER)
     print(json.dumps({"interval": ["0", "1/%d" % (N + 1)]}))
 
 
