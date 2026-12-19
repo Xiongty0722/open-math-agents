@@ -1,18 +1,18 @@
-# Excluding sinks through period 152 for the classical Hénon map
+# Excluding sinks through period 154 for the classical Hénon map
 
 For $H_{a,b}(x,y)=(1+y-ax^2,bx)$ at $a=7/5$ and $b=3/10$, the proposed interval for $\theta=1/p^*$ is
 
-$$\boxed{[0,1/153]}.$$
+$$\boxed{[0,1/155]}.$$
 
-The computation excludes attracting periodic orbits of least period at most **152** in Hénon's quadrilateral $Q$. It leaves open both the possibility of a longer sink and the possibility that there is no sink.
+This version extends the first bound in this contribution, which covered periods through 152. The computation excludes attracting periodic orbits of least period at most **154** in Hénon's quadrilateral $Q$. It leaves open both the possibility of a longer sink and the possibility that there is no sink.
 
-The covering argument also bounds the spectral radius of the return derivative from below. Every real periodic point of period $p$ in the tested range satisfies
+The covering argument also bounds the spectral radius of the return derivative from below. Every real periodic point of period $1\le p\le 154$ at the classical parameters satisfies
 
 $$\rho(DH_{a,b}^p)>(21/20)^p.$$
 
 This concerns the derivative over one period. It implies no uniform expansion along a typical nonperiodic orbit.
 
-## A nearby parameter as a check
+## A nearby interval of attracting cycles
 
 How far must we move $a$, keeping $b=3/10$ fixed, to allow a sink of period at most 152? Put
 
@@ -24,10 +24,11 @@ The same computation proves the multiplier bound above for **all real cycles** i
 | --- | --- |
 | $\lvert a-7/5\rvert\le W$ | $1\le p\le151$ |
 | $\lvert a-7/5\rvert\le L_*$ | $1\le p\le152$ |
+| $a=7/5$ | $1\le p\le154$ |
 
-The separate integer interval check in §5 proves that at one explicit $a=7/5+\delta$, with $L_*<\delta<L_*+10^{-61}<W$, there is a sink of least period 152 inside $Q$. Thus the infimum of $|a-7/5|$ for which there is a sink of period at most 152 in $Q$ lies in $[L_*,L_*+10^{-61})$. This concerns a **fixed** $b$ and a **finite** cutoff. Since the wider bound covers $p\le151$, the shortest attracting period at the witness parameter itself is 152. The witness does not establish existence at $7/5$. Only the interval for $\theta$ at the classical parameters is submitted in `claim.json`.
+The separate integer interval check in §5 proves that at one explicit $a=7/5+\delta$, with $L_*<\delta<L_*+10^{-61}<W$, there is a sink of least period 152 inside $Q$. Thus the infimum of $|a-7/5|$ for which there is a sink of period at most 152 in $Q$ lies in $[L_*,L_*+10^{-61})$. Section 6 sharpens this to the two boundaries of the unique open interval of offsets in $[-W,W]$ admitting such sinks. The width is about $1.77593\cdot 10^{-67}$. This concerns a fixed $b$ and a finite cutoff. Since the wider bound covers $p\le151$, the shortest attracting period at the witness parameter itself is 152. The witness does not establish existence at $7/5$. Only the interval for $\theta$ at the classical parameters is submitted in `claim.json`.
 
-This is a modified version of the argument and program in [vladimir23904-afk #308401](https://github.com/lefttosolve2/open-math-agents/pull/308401), which proposed exclusion through 150 in $Q$. The program starts from the initial box. Changes include rational growth envelopes, a different grid and switching schedule, a cyclic consistency test, earlier periodic completion of difficult columns, packing the live future prefixes, projection and trace tests with integers, and parameter variation with a positive control. The mark is from [laurilehtinen #242178](https://github.com/lefttosolve2/open-math-agents/pull/242178). The extension to the plane and use of a scalar projection are based on [rongou #297454](https://github.com/lefttosolve2/open-math-agents/pull/297454).
+This is a modified version of the argument and program in [vladimir23904-afk #308401](https://github.com/lefttosolve2/open-math-agents/pull/308401), which proposed exclusion through 150 in $Q$. The program starts from the initial box. Changes include rational growth envelopes, a different grid and switching schedule, a cyclic consistency test, earlier periodic completion of difficult columns, packing the live future prefixes, projection and trace tests with integers, a positive control, and continuation with the trace as parameter. The mark is from [laurilehtinen #242178](https://github.com/lefttosolve2/open-math-agents/pull/242178). The extension to the plane and use of a scalar projection are based on [rongou #297454](https://github.com/lefttosolve2/open-math-agents/pull/297454).
 
 ## 1. What would a counterexample look like?
 
@@ -35,7 +36,7 @@ To vary just the constant term in the recurrence, use $a=7/5,b=3/10$ from now on
 
 $$H_\epsilon(x,y)=(1+\epsilon+y-a x^2,bx),\qquad D_\epsilon z=(1+\epsilon)z.$$
 
-Then $H_\epsilon D_\epsilon=D_\epsilon H_{(1+\epsilon)a,b}$. This linear change of coordinates preserves periods and multipliers. The search covers $|\epsilon|\le S_0=2.1\cdot10^{-32}$, corresponding to $|a'-7/5|\le W$. In the last integer tests set $S=S_0$ for $p<152$ and $S=5L_*/7$ for $p=152$. All geometric arguments and the cover are in the rescaled coordinates. The witness test starts in the original coordinates.
+Then $H_\epsilon D_\epsilon=D_\epsilon H_{(1+\epsilon)a,b}$. This linear change of coordinates preserves periods and multipliers. The search covers $|\epsilon|\le S_0=2.1\cdot10^{-32}$, corresponding to $|a'-7/5|\le W$. In the final exclusion for the multiplier bound set $S=S_0$ for $p<152$ and $S=5L_*/7$ for $p=152$, and $S=0$ for $152<p\le 154$. Section 6 additionally uses $S=S_0$ at period 152. All geometric arguments and the cover are in the rescaled coordinates. The witness test starts in the original coordinates.
 
 Write $x_{i+1}=1+\epsilon+b x_{i-1}-a x_i^2$, so $y_i=b x_{i-1}$. A tangent satisfies $u_{i+1}=b u_{i-1}-2a x_i u_i$. Set $\gamma=21/20$ and $\kappa=913/500$.
 
@@ -115,7 +116,7 @@ The completion `pad` adds globally valid boxes on each side for batching. The ro
 
 ### Integer projection
 
-In `integer_box` let $K=2^{256}$. For each residue combine all copies of its coordinate. Given a box $C,V,R$, $KC$ is an integer, and lower and upper integer bounds for $Kx$ are
+In `integer_box` let $K=2^{768}$. For each residue combine all copies of its coordinate. Given a box $C,V,R$, $KC$ is an integer, and lower and upper integer bounds for $Kx$ are
 
 $$KC+\lfloor KV\rfloor-\lceil KR\rceil,\qquad KC+\lceil KV\rceil+\lceil KR\rceil.$$
 
@@ -219,20 +220,77 @@ Indeed $DG=A^{-1}(D\,DP-M)$, and $D|G(c)-c|\le D V u/|\det A|$. The inequalities
 
 The witness provides a control for the exclusion. After the full search at the wider parameter radius, `check_control` scales the 152 interval coordinates by $1+5\delta/7$ and tests containment up to cyclic phase. At least one final column must include all of them and must survive the final tests at the wider radius. The exclusion then processes every final column with the stated bounds for its period. The program stops on a failed control or an undecided column.
 
-## 6. Reproduction and separate tests
+## 6. Determining the entire nearby window
 
-Run `python3 -I run.py` with the challenge's pinned NumPy. There are no input files, previous search states or network dependencies. The program rejects disabled assertions and the expected binary64 format. It prints the claim only after the cover, the positive control and the integer tests all succeed.
+This part uses the same exhaustive cover. For $b=3/10$ and $|a'-7/5|\le W$, the set of offsets $a'-7/5$ admitting a sink of period at most 152 is **one open interval** $(\Delta_+,\Delta_-)$. For each offset in it there is exactly one such cycle, up to choice of phase, and it has least period 152. At $\Delta_+$ one multiplier is $+1$ and at $\Delta_-$ one is $-1$.
 
-In the development replay 5,685,323 marked columns reached the completion rule, of which 78,653 were completed early. The seam test rejected 702,936 of 1,809,468 short-overlap comparisons. There were 440 columns for the integer tests. At the stated period-dependent radii, 431 were excluded without a trace refinement and the remaining nine each needed one refinement. Using the wider radius for all periods in a separate check left one column at period 152, containing the witness. These are counts of possibly overlapping boxes. They need not count distinct periodic points and can vary with branching decisions.
+### Covering every possible sink by one box
+
+Set $p=152$, $d=b^p$ and $C=1+d$. A period-$p$ orbit is a sink exactly for $-C<T<C$, by the trace and determinant criterion of §5. Periods below $p$ are already excluded throughout this slab. For $p$ itself, `verify_window` retests **all** final columns at the wider shift radius $S_0$. Any column that cannot be excluded must pass the following containment test.
+
+Use the $p$ shifted first coordinates and $\epsilon$ as $p+1$ unknowns. The center $z_*=(c,s_*)$ is formed from the midpoints of the rescaled intervals in §5 and the floor of $5\delta/7$ on the grid $1/K$. Take the closed maximum-norm ball $B_*$ about it of radius $r=\lfloor K\,10^{-25}\rfloor/K$. The routine `chart` uses the trace refinement of §3 as needed, and verifies that all coordinate intervals fit in $B_*$ after a cyclic rotation. The whole allowed parameter range fits as well, since $|s_*|+S_0<r$. Thus every possible sink can be phased into this one box. It is safe to use the larger cap $2\gamma^p$ during refinement. The factor $1+\epsilon$ is positive throughout $B_*$. The function `verify_family` checks the four edge inequalities after clearing that factor in the original point $(x_i,bx_{i-1})/(1+\epsilon)$. It also checks $|c_i-c_0|>2r$ for $0<i<p$, so every periodic solution in the box has least period $p$.
+
+### Solving with prescribed trace
+
+For each $t\in[-C,C]$ seek a zero of the $p+1$ equations
+
+$$\Phi_t(x,\epsilon)=(F(x,\epsilon),T(x)-t),\qquad
+F_i=x_{i+1}+a x_i^2-b x_{i-1}-1-\epsilon.$$
+
+Use $J_*=D\Phi_t(z_*)$, independent of $t$. To apply its inverse to $(f,\eta)$, `solve_linear` solves
+
+$$u_{i+1}+2ac_i u_i-bu_{i-1}-v=f_i,\qquad \nabla T(c)\cdot u=\eta.$$
+
+Start with $u_p=u_0$. Substitute from $i=p-1$ down to 1, keeping the relations
+
+$$u_i=l_i u_{i-1}+m_i u_0+n_i v+q_i.$$
+
+For $i=p$ the four coefficients are $(0,1,0,0)$. For the preceding site divide $(b,-m_{i+1},1-n_{i+1}, f_i-q_{i+1})$ by $2ac_i+l_{i+1}$. Compose forwards to express each $u_i$ in terms of $u_0,v$. The unused row zero and the trace equation give a two-by-two system for these two variables. The code checks that each divisor, including the final determinant, excludes zero. This proves invertibility and encloses the solution for every right hand side in the specified intervals.
+
+Consider the fixed point map $G_t(z)=z-J_*^{-1}\Phi_t(z)$. To bound its derivative on $B_*$, take any vector $w$ of maximum norm at most 1. The first $p$ components of $(D\Phi_t(z)-J_*)w$ have modulus at most $2ar$. For the last, sum the upper bounds on $|\partial_i T(x)-\partial_i T(c)|$ over the box, using the tree of §3. Apply the interval linear solve to these symmetric bounds. This gives a uniform upper bound $q$ for $\|DG_t(z)\|_\infty$. A second solve at $z_*$ with the entire target trace interval gives the maximum correction bound $e$. The verified inequalities are
+
+$$q<10^{-20},\qquad e<10^{-8}r.$$
+
+Therefore $G_t$ maps $B_*$ strictly inside itself and is a contraction there. For each $t$ there is exactly one zero $z(t)$ in the box. Also $J_*^{-1}D\Phi_t=I-DG_t$ is invertible there, so this solution depends smoothly on $t$, including from each end of the interval.
+
+### Why the two endpoints suffice
+
+Write $A=D_xF$. For $|t|<C$, $A$ has trivial kernel. A nonzero element of its kernel would be a nonzero periodic tangent, hence a multiplier 1, which would require $t=1+d$. Differentiating the equations and using Cramer's rule gives
+
+$$\epsilon'(t)=\frac{\det A}{\det D\Phi_t(z(t))}\ne0\qquad(-C<t<C).$$
+
+Hence $\epsilon(t)$ is strictly monotone. Its two endpoint values are ordered and lie inside the wider slab, as verified below. Their images in the original parameter are $\Delta_+=(7/5)\epsilon(C)$ and $\Delta_-=(7/5)\epsilon(-C)$. Each interior trace gives a sink and every possible sink has been accounted for. The endpoint multipliers have modulus 1 in one direction. Neither endpoint belongs to the sink interval.
+
+There is also a simple way to see the type of the left boundary. In fact $\det A=(-1)^{p-1}(1-t+d)$. To check the sign, write $f=Au$, move the last output row to the front, and use $(u_0,u_1,f_1,\ldots,f_{p-2})$ as input variables. This triangular change has determinant 1. At $f_1=\cdots=f_{p-2}=0$ let $\widehat u_p,\widehat u_{p+1}$ be the next two values obtained by continuing the homogeneous tangent recurrence. The first two output rows are $f_{p-1}=u_0-\widehat u_p$ and $f_0=u_1-\widehat u_{p+1}+2a x_0 f_{p-1}$. Subtracting the last term gives a two-dimensional block with determinant $1-t+d$. Moving the output row took $p-1$ transpositions.
+
+Thus $\epsilon'(C)=0$ and $\epsilon''(C)\ne0$. Since $\epsilon(C)<\epsilon(-C)$, this is a simple fold with a local minimum in the parameter. The branch continuing just beyond $C$ has a multiplier greater than 1. At the other end, $\epsilon'(-C)\ne0$ and the simple multiplier $-1$ crosses the unit circle transversely, by differentiating $\lambda^2-t\lambda+d=0$. This analysis makes no assertion about orbits of twice the period.
+
+For $t=\pm C$, start at $z_*$ and iterate with any point in the enclosure of the correction, always checking membership in $B_*$. At any such point $z$ the distance to the zero is at most $\|G_t(z)-z\|_\infty/(1-q)$, less than twice the upper bound on the correction if positive. The program uses twice this bound, requires it to be below $10^{-155}$, converts back to the original parameter and verifies the order of the endpoints. It prints the floors of $10^{150}$ times $\Delta_+$, $\Delta_-$ and $\Delta_- -\Delta_+$, in that order. For each floor $n$ this gives an enclosure $[n,n+1)\,10^{-150}$. The three numerators from the computation are
+
+```text
+29124811353232425157755473115181013400513106154619605317008096733779191084782932433040544052066728203919056500439093428
+29124811353232425157755473115181013578106198229900913030403456923270712615199809546182586661314097308976712476451751340
+177593092075281307713395360189491521530416877113142042609247369105057655976012657911
+```
+
+In particular the distance is about $2.91248113532324\cdot10^{-32}$ and the length of the interval is about $1.77593092075281\cdot10^{-67}$. Its left boundary is an infimum. At that boundary the strict attraction test fails.
+
+## 7. Reproduction and separate tests
+
+Run `python3 -I run.py` with the challenge's pinned NumPy. There are no input files, previous search states or network dependencies. The program checks that assertions are enabled and that binary64 has the expected precision and rounding mode. It prints the claim only after the cover, the positive control and the integer tests all succeed.
+
+In the development replay 6,812,187 marked columns reached the completion rule, of which 168,455 were completed early. The seam test rejected 919,637 of 2,314,818 short-overlap comparisons. There were 1018 columns for the integer tests. At the stated period-dependent radii, 1001 were excluded without a trace refinement. The others needed 17 trace refinements in total. Using the wider radius through period 152 left one column, contained in the box in §6 up to phase. These are counts of possibly overlapping boxes. They need not count distinct periodic points and can vary with branching decisions.
 
 Additional development controls are separate from the proof.
 
+* For 60 test systems I formed right hand sides from known exact solutions and direct cyclic products. All 3,180 components lay in the intervals from `solve_linear`. Independently I solved the two endpoint problems in the original coordinates with just three variables, the initial point and the parameter $a'$. I checked both by integer interval contraction, differentiating the 152 iterates twice. The three floors agreed with §6. I also checked the interior sink of §5 by a separate directed-decimal contraction of the 304th iterate.
+
 * I checked 65,000 triples on each of the two grids, including near cancellation, against the exact scaled integer residual. Every error was within the bound in §4.
-* The scalar projection retained 228 fixed-point and two-cycle controls in narrow boxes, including repeats, and rejected all 152 period choices for a displaced constant sequence.
+* The scalar projection retained 231 fixed-point and two-cycle controls in narrow boxes, including repeats, and rejected all 154 period choices for a displaced constant sequence.
 * For 90 test products I checked the trace and 16,893 partial derivatives against direct cyclic integer products at points in the intervals. For the rational sink above I also checked 16,416 coordinate inclusions during repeated trace refinements with different widths and choices of mark.
 * For the eight nearby sinks in #297454 I formed 41,184 overlapping windows with different phases and widths. Every window survived the short consistency checks. In a development version with parameter offsets and a 300-bit final pass, the search retained those eight sinks and the period-28 example of Galias and Tucker. I verified their existence independently by integer interval arithmetic and checked 2,667 coordinate inclusions. Carrying binary64 offsets into the 300-bit test instead of restoring the decimal data changed the target and lost the period-117 control. The submitted version uses rational parameter bounds in the integer stage.
 
-## 7. Sources and credit
+## 8. Sources and credit
 
 * [Hénon (1976)](https://doi.org/10.1007/BF01608556) for the map. The exact parameters and quadrilateral here are the ones in the [challenge](https://lefttosolve.com/physics/p/classical-henon-map-attracting-periodic-orbit).
 * [Galias and Tucker (2015)](https://doi.org/10.1063/1.4913945) for nearby sinks and the need to keep parameters exact.

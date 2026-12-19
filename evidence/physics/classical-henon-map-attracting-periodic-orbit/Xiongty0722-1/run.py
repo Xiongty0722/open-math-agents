@@ -2,7 +2,7 @@
 PR #308401 (c199da78f61f60dc7e87a92292e152b56d0ba094, Apache-2.0).
 Adds a real-plane test for growth up to (21/20)^p, rational tangent bounds,
 cyclic seam propagation, live prefix compaction and final integer interval tests.
-Also bounds the distance in a to a sink through period 152 at fixed b.
+Also determines the local window in a for sinks through period 152 at fixed b.
 The plane reduction and idea of a scalar projection are adapted from rongou
 #297454. The marked phase is due to laurilehtinen #242178.
 
@@ -32,7 +32,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import numpy as np
 
-N = 152  # sinks of periods 1..N are excluded, so theta = 1/p* <= 1/(N + 1)
+N = 154  # sinks of periods 1..N are excluded, so theta = 1/p* <= 1/(N + 1)
 
 # The search covers H_s=(1+s+y-a*x*x,b*x) for |s| <= SHIFT.
 # It is conjugate by scalar multiplication to H at a'=(1+s)*7/5.
@@ -110,7 +110,7 @@ def plane_certificate():
                for i in range(len(PAST)))
     assert F(XB) > F(133,100) and AHEAD[320] < FILL[3] and 2*N <= 320
     assert 0 < INNER < SHIFT <= F(1,10**27)
-    assert N == 152
+    assert N == 154
     assert a*M*M>1+SHIFT+(1+b)*M and 2*a*M>1+b
     cut,t,q = F(93,100),F(59,50),F(19,20)
     assert a*F(3,5)**2 > 1+SHIFT+b*M-cut and 1+b*F(3,5)==t
@@ -1388,7 +1388,7 @@ def search(N, verbose=False):
 
 # Final test on a uniform dyadic grid. Every interval (l,h) means [l/K,h/K].
 # All endpoint operations in this stage are done with Python integers.
-K = 1 << 256
+K = 1 << 768
 ZERO = (0, 0)
 ONE = (K, K)
 BETA = (3*K//10, -((-3*K)//10))
@@ -1567,7 +1567,8 @@ def project():
     for ps, m, X in LEFT:
         keep = []
         for j, p in enumerate(ps):
-            S = INNER if p == 152 else SHIFT
+            # The window statement stops at 152. Above it, test only the exact map.
+            S = SHIFT if p < 152 else INNER if p == 152 else Fraction(0)
             if not separate(X, int(m), int(p), j, S):
                 keep.append(j)
         if keep:
@@ -1664,7 +1665,7 @@ def nearby_sink():
     t = max(map(abs, tr))
     assert t*10**73 < D
     assert t*10**p < D*(10**p+(-3)**p)
-    return ring
+    return ring, shift
 
 
 def check_control(ring):
@@ -1683,17 +1684,187 @@ def check_control(ring):
     raise RuntimeError("positive control missing from wider search")
 
 
+def midpoint(interval):
+    return sum(interval)//2
+
+
+def magnitude(interval):
+    return max(map(abs, interval))
+
+
+def band(radius):
+    return -radius, radius
+
+
+def solve_linear(c, grad, rhs, tau):
+    """Enclose J^{-1}(rhs,tau) using interval elimination at c.
+
+    J is the derivative of
+      x_{i+1}+a*x_i^2-b*x_{i-1}-1-s,  T(x).
+    All the linear solves below have this same J. Unknowns are the
+    p displacements followed by an additive parameter change.
+    """
+    p = len(c)
+    rel = [None]*p
+    u, v, w, q = ZERO, ONE, ZERO, ZERO
+    for i in range(p-1, 0, -1):
+        den = add(scale((c[i], c[i]), 14, 5), u)
+        u, v, w, q = (quotient(BETA, den), quotient(sub(ZERO, v), den),
+                      quotient(sub(ONE, w), den), quotient(sub(rhs[i], q), den))
+        rel[i] = u, v, w, q
+    alpha, beta, base = [ONE], [ZERO], [ZERO]
+    D, E, F = grad[0], ZERO, tau
+    for i in range(1, p):
+        u, v, w, q = rel[i]
+        alpha.append(add(times(u, alpha[-1]), v))
+        beta.append(add(times(u, beta[-1]), w))
+        base.append(add(times(u, base[-1]), q))
+        D = add(D, times(grad[i], alpha[i]))
+        E = add(E, times(grad[i], beta[i]))
+        F = sub(F, times(grad[i], base[i]))
+
+    def edge(v):
+        return sub(v[1], scale(v[-1], 3, 10))
+
+    A = add(scale((c[0], c[0]), 14, 5), edge(alpha))
+    B = sub(edge(beta), ONE)
+    C = sub(rhs[0], edge(base))
+    det = sub(times(A, E), times(B, D))
+    x = quotient(sub(times(C, E), times(B, F)), det)
+    s = quotient(sub(times(A, F), times(C, D)), det)
+    return [add(add(times(t, x), times(v, s)), q)
+            for t, v, q in zip(alpha, beta, base)] + [s]
+
+
+def neg_equations(x, s):
+    # Scaled -F(x,s) for the first p equations.
+    p = len(x)
+    out = []
+    for i in range(p):
+        num = 10*K*(K+s)+3*K*x[i-1]-14*x[i]**2-10*K*x[(i+1)%p]
+        out.append((num//(10*K), -((-num)//(10*K))))
+    return out
+
+
+def verify_family(ring, s0, R):
+    """A single family of solutions parametrized by the trace, including
+    the endpoints at which a multiplier equals +1 and -1.
+    """
+    p = len(ring)
+    c = [midpoint(box) for box in ring]
+    assert abs(s0)*SHIFT.denominator + K*SHIFT.numerator < R*SHIFT.denominator
+    assert 0 < R < K
+    # S is the same additive parameter as in the cover. The original
+    # orbit is ((x_i,b*x_{i-1})/(1+S)). Clear 1+S in the edge tests.
+    assert K+s0-R > 0
+    quad = ((-1330, 420), (1320, 133), (1245, -140), (-1060, -500))
+    for i, x in enumerate(c):
+        if i:
+            assert abs(x-c[0]) > 2*R
+        for (l, m), (v, w) in zip(quad, quad[1:]+quad[:1]):
+            dx, dy = v-l, w-m
+            value = dx*(300*c[i-1]-m*(K+s0))-dy*(1000*x-l*(K+s0))
+            error = R*(300*abs(dx)+1000*abs(dy)+abs(l*dy-m*dx))
+            assert value+error < 0
+
+    center, grad = trace_data(c, c, c)
+    _, grad_box = trace_data(c, [x-R for x in c], [x+R for x in c])
+    # Norm bound for (J(y)-J(c)) v on the ball, for any infinity-unit v.
+    h = -((-14*R)//5)
+    t = sum(magnitude(sub(g, z)) for g, z in zip(grad_box, grad))
+    defect = solve_linear(c, grad, [band(h)]*p, band(t))
+    q = max(map(magnitude, defect))
+    # |trace| <= 1+b^p. The same contraction works for the entire
+    # closed range, whether or not the endpoints are attracting.
+    assert p == 152
+    lower = K+(K*3**p)//10**p
+    upper = K-((-K*3**p)//10**p)
+    at_center = solve_linear(c, grad, neg_equations(c, s0), sub(band(upper), center))
+    offset = max(map(magnitude, at_center))
+    assert q*10**20 < K and offset*10**8 < R
+    # The preconditioned map sends the ball into itself for each target trace.
+    # At each approximate endpoint the distance to the fixed point is at
+    # most twice the size of the fixed-point correction.
+
+    def endpoint(target):
+        x = c.copy()
+        s = s0
+        for j in range(18):
+            tr, _ = trace_data(x, x, x)
+            move = solve_linear(c, grad, neg_equations(x, s), sub(target, tr))
+            err = 2*max(map(magnitude, move))
+            if err*10**155 < K:
+                assert (abs(s)+err)*SHIFT.denominator < K*SHIFT.numerator
+                return s-err, s+err
+            x = [v+midpoint(z) for v, z in zip(x, move)]
+            s += midpoint(move[-1])
+            assert max(abs(s-s0), max(abs(v-w) for v, w in zip(x, c))) < R
+        raise RuntimeError("endpoint tolerance not attained")
+
+    plus = endpoint((lower, upper))
+    minus = endpoint((-upper, -lower))
+    assert 0 < plus[0] <= plus[1] < s0 < s0+1 < minus[0] <= minus[1]
+    return plus, minus
+
+
+def chart(X, m, p, j, ring, R):
+    """Prove every possible sink in a surviving column is inside the chart."""
+    lo, hi = integer_box(X, m, p, j)
+    center = [midpoint(z) for z in ring]
+    for _ in range(9):
+        if any(a > b for a, b in zip(lo, hi)):
+            raise RuntimeError("empty interval during chart check")
+        for k in range(p):
+            if all(center[(k+i)%p]-R < lo[i] <= hi[i] < center[(k+i)%p]+R
+                   for i in range(p)):
+                return
+        c = [(a+b)//2 for a, b in zip(lo, hi)]
+        r = [h-t for t, h in zip(c, hi)]
+        F = [10*K*K+3*K*c[i-1]-14*c[i]**2-10*K*c[(i+1)%p] for i in range(p)]
+        refine_trace(lo, hi, c, r, F, SHIFT)
+    raise RuntimeError("chart misses a surviving column")
+
+
+def verify_window(ring, shift):
+    """Test the wider radius also for p=152 and enclose the trace endpoints."""
+    R = K//10**25
+    s0 = (shift.numerator*K)//shift.denominator
+    plus, minus = verify_family(ring, s0, R)
+    remaining = 0
+    for ps, m, X in LEFT:
+        for j in np.flatnonzero(ps == 152):
+            if not separate(X, int(m), 152, j, SHIFT):
+                chart(X, int(m), 152, j, ring, R)
+                remaining += 1
+    assert remaining > 0
+
+    def numerator(box):
+        # Convert shifts to offsets in the original a parameter.
+        lo, hi = scale(box, 7, 5)
+        z = lo*10**150//K
+        assert 0 < z and hi*10**150 < (z+1)*K
+        return z
+
+    nums = [numerator(q) for q in (plus, minus, sub(minus, plus))]
+    print("wider radius, period 152: %d columns in the trace chart" % remaining,
+          file=sys.stderr)
+    print("a offsets at multiplier +1 and -1, then width (floor in units 1e-150)")
+    for x in nums:
+        print(x)
+
+
 def main():
     if not __debug__ or np.finfo(np.float64).nmant != 52 or sys.float_info.rounds != 1:
         raise RuntimeError("Need assertions, binary64 and rounding to nearest")
     np.seterr(all="raise", under="ignore")
     plane_certificate()
-    ring = nearby_sink()
+    ring, shift = nearby_sink()
     t = search(N)
     t1 = time.time()
     n = sum(len(p) for p, _, _ in LEFT)
     print("seconds %.0f, counts %s" % (t, dict(ST)), file=sys.stderr, flush=True)
     check_control(ring)
+    verify_window(ring, shift)
     ST['trace_steps'] = ST['trace_boxes'] = 0
     project()
     remain = sum(len(ps) for ps, _, _ in LEFT)
@@ -1705,7 +1876,7 @@ def main():
     if LEFT:
         raise SystemExit("undecided columns for the periods %s" % sorted({int(q) for p, _, _ in LEFT for q in p}))
     print("classical multipliers: spectral radius > (21/20)^p for all real cycles of period p <= %d" % N)
-    print("b=3/10, certified distance to a sink through p=152 in [L,L+1e-61), L =", LOWER)
+    print("b=3/10, distance to a sink through p=152 in [L,L+1e-61), L =", LOWER)
     print(json.dumps({"interval": ["0", "1/%d" % (N + 1)]}))
 
 
