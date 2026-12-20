@@ -2,9 +2,10 @@
 PR #308401 (c199da78f61f60dc7e87a92292e152b56d0ba094, Apache-2.0).
 Adds a real-plane test for growth up to (21/20)^p, rational tangent bounds,
 cyclic seam propagation, live prefix compaction and final integer interval tests.
-Also determines the local window in a for sinks through period 154 at fixed b.
-This revision uses bulk periodic intersections, postpones refinement splits
-and checks the entire parameter range also at periods 153 and 154.
+Also determines the complete local window in a for sinks through period 158 at fixed b.
+The finer pair support, sign histories and split cap use suggestions by
+RickyDash, Left to Solve notes 2903084 and 2905368. This version uses
+six sign bits, dyadic residuals and a two-stage integer projection.
 The plane reduction and idea of a scalar projection are adapted from rongou
 #297454. The marked phase is due to laurilehtinen #242178.
 
@@ -13,10 +14,11 @@ Exclude every attracting periodic orbit of period <= N of the classical Henon ma
 Orbits are written x[i+1] = 1 + s + b x[i-1] - a x[i]^2 (then y[i] = b x[i-1]), tangent vectors u[i+1] = b u[i-1] - 2a x[i] u[i].
 A cycle with both multiplier moduli <= (21/20)^p has a marked phase 0 with u[0] = 1, |u[i]| <= (21/20)^i for i >= 0 and |u[-i]| <= kappa^i.
 The program covers windows x[-m..n] of such marked orbits by columns of boxes and lengthens the windows to the completion rule in the README.
-At each p it excludes every marked p-periodic sequence at the corresponding parameter radius.
+At each p it tests the classical parameters. Nearby, a trace chart handles all
+period-152 candidates left by the wider interval test. Boundary coordinates are in units of 1e-150.
 
 A group of columns is a tuple X = (C, V, R, U) of arrays (rows = sites, columns = cases):
-  |x - C - V| <= R,  C on a grid (2^-48, in the late rounds 2^-52) and |V| at most half its step,  |u| <= U.
+  |x - C - V| <= R,  C on a grid (2^-52 throughout) and |V| at most half its step,  |u| <= U.
 Below, v[i] = x[i] - C[i].  During the growth X holds the sites up to the mark (the last row) and a fifth array Q with data
 of the columns; the sites after the mark are in a common store.  Every removal of a column is a proved contradiction;
 splitting rules only affect speed.  The last stage uses integer interval arithmetic for the periodic
@@ -34,7 +36,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import numpy as np
 
-N = 154  # sinks of periods 1..N are excluded, so theta = 1/p* <= 1/(N + 1)
+N = 158  # sinks of periods 1..N are excluded, so theta = 1/p* <= 1/(N + 1)
 
 # The search covers H_s=(1+s+y-a*x*x,b*x) for |s| <= SHIFT.
 # It is conjugate by scalar multiplication to H at a'=(1+s)*7/5.
@@ -55,22 +57,20 @@ def floor_with_shift(base):
 A, B = 1.4, 0.3
 XB = 1.33 + 1e-15  # |x| <= 1.33 in the quadrilateral
 CM = 1.835  # > 1.33 + 1/2: a box with radius <= 1/2 and a centre beyond CM has no point with |x| <= 1.33
-X0 = 0.5707428571428571  # enlarged at the marked site, checked in plane_certificate()
+X0 = 0.478  # bound on |x| at the mark checked in plane_certificate()
 ETA, TINY, PAD = 2e-15, 1e-150, 2e-15  # rounding: 18 units (2^-53) relative to the absolute terms, and absolute floors
-# grid of the centres, grids of their parts, bound for the stored |V|, absolute floor: coarse and fine (late rounds of close)
-COARSE = 2.0**48, (2.0**23,), 1.8e-15, floor_with_shift(1e-29)
-FINE = 2.0**52, (2.0**17, 2.0**34), 1.2e-16, floor_with_shift(1e-34)
-G, H, VM, ABS = COARSE
+# Centre grid, bound on the remainder, and absolute allowance.
+G, VM, ABS = 2.0**52, 1.2e-16, floor_with_shift(1e-34)
 UP = 1 + 1e-14  # 90 units: rounds sums and products of nonnegative numbers up
 # settings that affect only the speed
 THETA = 0.3  # the future is extended while the last radius is below this
-EXT, EDGE, DEPTH, CLOSING, CHUNK = 12, 10, 2, 4, 2048
+EXT, EDGE, DEPTH, CLOSING, CHUNK = 12, 8, 2, 4, 3072
 # sites before the mark at the start; windows of length p + LATE (at the end p + EXTRA) close period p
 M0, EXTRA, LATE = 8, 1, 8
 PM, PN = 8, 16  # candidates for a period are padded to multiples of these sizes
-FINE_FROM = 1  # rounds of close after the first one use the fine grid
+
 FAR, WIDE = 14, 1e-4  # a past box wider than WIDE, FAR sites after the old end, is split (narrow)
-BLOCKS = 128  # blocks of the store
+BLOCKS = 78  # blocks of the store
 FILL = (0.0, 0.0, XB, 2.0**60)  # the trivial box |x| <= 1.33, |u| <= 2^60 (padding for future sites through index 320)
 ST = collections.Counter()
 mx, mn, ab = np.maximum, np.minimum, np.abs
@@ -105,14 +105,14 @@ def plane_certificate():
     F = Fraction
     a,b = F(7,5),F(3,10)
     k,g = F(913,500),F(21,20)
-    d = F(79897,140000)
+    d = (g+b/g)/(2*a)
     M = F(143,100)
-    assert b*k*k >= 1 and (b*k+g)/(2*a) <= d <= F(X0)
+    assert b*k*k >= 1 and g*g >= b and d<=F(X0)
     assert all(F(float(PAST[i])) >= k**i and F(float(AHEAD[i])) >= g**i
                for i in range(len(PAST)))
     assert F(XB) > F(133,100) and AHEAD[320] < FILL[3] and 2*N <= 320
     assert 0 < INNER < SHIFT <= F(1,10**27)
-    assert N == 154
+    assert N == 158
     assert a*M*M>1+SHIFT+(1+b)*M and 2*a*M>1+b
     cut,t,q = F(93,100),F(59,50),F(19,20)
     assert a*F(3,5)**2 > 1+SHIFT+b*M-cut and 1+b*F(3,5)==t
@@ -153,53 +153,35 @@ def grid(y):
 
 
 def parts(c):
-    """c = h + e (+ g) with h on the grid 1 / H[0] and, for the fine grid, e on the grid 1 / H[1]; exact"""
-    r = []
-    for w in H:
-        h = c * w
-        h = np.rint(h, h)
-        h *= 1 / w
-        r.append(h)
-        c = c - h
-    r.append(c)
-    return r
+    """Scale a grid centre to its exact integral representation."""
+    return ((c*2.0**52).astype(np.int64),)
 
 
 def residual(c0, c1, c2, p0, p1):
-    """1 + b c0 - a c1^2 - c2 for centres on the grid; p0, p1 are the parts of c0, c1.  Products and their groups are exact.  Also the parts of c2"""
+    """Evaluate 10 f in units 2^-40. The int64 arrays give the lower
+    64 bits of 2^104 (10 f), interpreted as signed residues.
+    The elementary estimate is only used to recover the missing multiple.
+    """
     p2 = parts(c2)
-    h0, e0, h1, e1, h2, e2 = *p0[:2], *p1[:2], *p2[:2]
-    f = 3 * h0
-    f += 10
-    f -= 10 * h2
-    w = h1 * h1
-    w *= 14
-    f -= w
-    y = 3 * e0
-    y -= 10 * e2
-    w = h1 * e1
-    w *= 28
-    y -= w
-    w = e1 * e1
-    w *= 14
-    f += y
-    if len(p1) > 2:
-        g1 = p1[2]
-        y = 3 * p0[2]
-        y -= 10 * p2[2]
-        y -= w
-        w = h1 * g1
-        w *= 28
-        y -= w
-        f += y
-        w = e1 * g1
-        w *= 28
-        f -= w
-        w = g1 * g1
-        w *= 14
-    f -= w
-    f /= 10
-    return f, p2
+    a = 3*c0
+    a += 10
+    a -= 10*c2
+    tmp = c1*c1
+    tmp *= 14
+    a -= tmp
+    a *= 2.0**40
+    # Integer operations in NumPy arrays are modulo 2^64.
+    bits = p0[0]*(3<<52)
+    bits -= p2[0]*(10<<52)
+    q = p1[0]*p1[0]
+    q *= 14
+    bits -= q
+    low = bits*2.0**(-64)
+    a -= low
+    np.rint(a,out=a)
+    a += low
+    a /= 10<<40
+    return a, p2
 
 
 def box(lo, hi):
@@ -238,16 +220,7 @@ def split(X, row, at):
     return X
 
 
-def relax(X, rows):
-    """interval sweeps of a x_i^2 = 1 + b x_{i-1} - x_{i+1} inside the quadrilateral; returns kept columns"""
-    i0 = min(rows) - 1
-    i1 = max(rows) + 2
-    C, V, R = (z[i0:i1] for z in X[:3])
-    Y = C + V
-    lo = mx(Y - R - 1e-15, -XB)
-    hi = mn(Y + R + 1e-15, XB)
-    dead = (lo > hi).any(0)
-    hi = mx(lo, hi)
+def sweep(lo,hi,dead,rows,i0=0):
     for i in rows:
         i = i - i0
         l0, h0, l1, h1, l2, h2 = lo[i - 1], hi[i - 1], lo[i], hi[i], lo[i + 1], hi[i + 1]
@@ -279,6 +252,163 @@ def relax(X, rows):
         l1 = mn(l1, 2.0)
         l2 = mn(l2, 2.0)  # only dead columns are changed
         lo[i - 1], hi[i - 1], lo[i], hi[i], lo[i + 1], hi[i + 1] = l0, mx(h0, l0), l1, mx(h1, l1), l2, mx(h2, l2)
+
+
+# Additional backward information for the oldest sites of a column.
+# Coordinates of the pair graph use closed cells [j,j+1]/G0.
+G0, OFFSET, NS = 512, 682, 6
+NC = 2*OFFSET
+LOG2 = np.array([max(0,k.bit_length()-1) for k in range(NC+1)],dtype=np.intp)
+# Refine possible consecutive cells on progressively finer dyadic meshes.
+# Integers i and j always denote LOWER indices of x and its successor.
+FINEGRID=4096
+def image_cells(i,j,g,o):
+    # Each interval reaches at most six consecutive cells, including
+    # the endpoints. Count instead of relying on that estimate.
+    assert i.dtype == np.int64 and j.dtype == np.int64
+    a=mx((10*g*g+3*g*i-14*mx(j*j,(j+1)**2)-1)//(10*g),-o)
+    b=mn((10*g*g+3*g*(i+1)-14*mn(j*j,(j+1)**2)+1)//(10*g),o-1)
+    size=mx(0,b-a+1)
+    src=np.repeat(np.arange(len(i)),size)
+    k=a[src]+np.arange(len(src))-(np.cumsum(size)-size)[src]
+    return src,j[src],k
+
+def fine_support():
+    assert FINEGRID<=4096 and FINEGRID%G0==0 and FINEGRID>0
+    assert Fraction(133,100)*G0 < OFFSET and SHIFT*(10*FINEGRID**2)<=1
+    o=OFFSET
+    g=G0
+    i=np.tile(np.arange(-o,o,dtype=np.int64),NC)
+    j=np.repeat(np.arange(-o,o,dtype=np.int64),NC)
+    while True:
+        n=2*o
+        # A periodic pair survives every forward image.
+        for _ in range(30):
+            active=np.zeros(n*n,dtype=np.bool_)
+            src,x,y=image_cells(i,j,g,o)
+            active[(x+o)*n+(y+o)]=True
+            keep=active[(i+o)*n+(j+o)]
+            del active,src,x,y
+            if keep.all():break
+            i,j=i[keep],j[keep]
+        assert len(i)
+        if g==FINEGRID:return i,j,g,o
+        assert g<FINEGRID
+        i=i.repeat(4)*2+np.tile([0,1,0,1],len(i))
+        j=j.repeat(4)*2+np.tile([0,0,1,1],len(j))
+        o*=2;g*=2
+
+def live_support():
+    global PAIRS
+    i,j,g,o=fine_support()
+    PAIRS=i,j,g,o
+    m=g//G0
+    key=(j//m+OFFSET,i//m+OFFSET)
+    l=np.full((NC,NC),o,dtype=np.int16)
+    h=np.full((NC,NC),-o-1,dtype=np.int16)
+    np.minimum.at(l,key,i)
+    np.maximum.at(h,key,i)
+    ST['support']=len(i)
+    ST['coarse']=int((l<=h).sum())
+    return sparse(np.minimum.accumulate(l[:,::-1],1)[:,::-1],
+                  np.maximum.accumulate(h,1),axis=0)
+
+def sign_support():
+    # Path state = final surviving pair (i,j), sign prefix and hull of history.
+    # Everything is rounded outwards on the fine mesh.
+    i,j,g,o=PAIRS
+    n=2*o
+    m=g//G0
+    live=np.zeros(n*n,dtype=np.bool_)
+    live[(i+o)*n+(j+o)]=True
+    lo,hi=[i],[i]
+    code=(i>=0).astype(np.int64)
+    for t in range(1,NS):
+        src,x,y=image_cells(i,j,g,o)
+        ids=(x+o)*n+(y+o)
+        a=live[ids]
+        src=src[a]
+        word=code[src]+((x[a]>=0).astype(np.int64)<<t)
+        keys,group=np.unique(word*(n*n)+ids[a],return_inverse=True)
+        group=group.ravel()
+        code,keys=divmod(keys,n*n)
+        i,j=divmod(keys,n)
+        i-=o;j-=o
+        def extrema(r,op,empty):
+            z=np.full(len(i),empty,dtype=np.int64)
+            op.at(z,group,r[src])
+            return z
+        lo=[extrema(r,np.minimum,o) for r in lo]+[i]
+        hi=[extrema(r,np.maximum,-o-1) for r in hi]+[i]
+    del live
+    count=len(i)
+    ST['histories']=count
+    assert np.all((code>=0)&(code<(1<<NS)))
+    l=np.full((NS+1,1<<NS,NC),o,dtype=np.int16)
+    h=np.full_like(l,-o-1)
+    ids=code,j//m+OFFSET
+    for k,(low,high) in enumerate(zip(lo+[j],hi+[j])):
+        np.minimum.at(l[k],ids,low)
+        np.maximum.at(h[k],ids,high)
+    return sparse(l,h,axis=2)
+
+def sparse(l,h,axis):
+    # For each possible left endpoint prepare intervals of power-of-two lengths.
+    low,high=[l],[h]
+    for k in range(int(LOG2[NC])):
+        step=1<<k
+        l=mn(l,np.roll(l,-step,axis))
+        h=mx(h,np.roll(h,-step,axis))
+        low.append(l);high.append(h)
+    return np.stack(low),np.stack(high)
+
+def query(l,h):
+    # Only intervals wholly inside 0..NC-1 are read.
+    a=mn(mx(np.floor(l*G0).astype(np.intp)+OFFSET,0),NC-1)
+    b=mn(mx(np.floor(h*G0).astype(np.intp)+OFFSET,a),NC-1)
+    k=LOG2[b-a+1]
+    return a,b,k,b+1-(1<<k)
+
+def clamp_pair(lo,hi,i,dead):
+    # x[i] is the later coordinate. Tighten x[i-1] by intersecting
+    # the first and last possible cells in the current rectangle.
+    l,h=SUPPORT
+    a,b,k,e=query(lo[i],hi[i])
+    j=i-1
+    x,y,_,_=query(lo[j],hi[j])
+    L=mn(l[k,a,x],l[k,e,x]); H=mx(h[k,a,y],h[k,e,y])
+    dead |= L>H
+    lo[j]=mx(lo[j],L/FINEGRID)
+    hi[j]=mn(hi[j],(H+1)/FINEGRID)
+    dead |= lo[j]>hi[j]
+    hi[j]=mx(lo[j],hi[j])
+
+def sign_cut(lo,hi,code,dead):
+    l,h=SIGNS
+    a,b,k,e=query(lo[NS],hi[NS])
+    L=mn(l[k,:,code,a],l[k,:,code,e]).T
+    H=mx(h[k,:,code,a],h[k,:,code,e]).T
+    lo[:NS+1]=mx(lo[:NS+1],L/FINEGRID)
+    hi[:NS+1]=mn(hi[:NS+1],(H+1)/FINEGRID)
+    dead|=(lo[:NS+1]>hi[:NS+1]).any(0)
+    hi[:NS+1]=mx(lo[:NS+1],hi[:NS+1])
+
+def relax(X, rows, code=None):
+    """interval sweeps of a x_i^2 = 1 + b x_{i-1} - x_{i+1} inside the quadrilateral; returns kept columns"""
+    i0 = min(rows) - 1
+    i1 = max(rows) + 2
+    C, V, R = (z[i0:i1] for z in X[:3])
+    Y = C + V
+    lo = mx(Y - R - 1e-15, -XB)
+    hi = mn(Y + R + 1e-15, XB)
+    dead = (lo > hi).any(0)
+    hi = mx(lo, hi)
+    if code is not None:
+        assert i0==0 and len(lo)>NS
+        clamp_pair(lo,hi,1,dead)
+        sign_cut(lo,hi,code,dead)
+    sweep(lo,hi,dead,rows,i0)
+    if code is not None:clamp_pair(lo,hi,1,dead)
     c, r = box(lo, hi)
     o = r < R
     j = np.flatnonzero(~dead)
@@ -609,10 +739,7 @@ def future(X, src, st, cols, t, out):
     p = w
     k = arr(n, 1.0)
     r = arr(n)
-    ru = r
-    rn = (bt + 2 * A * s) * UP + 2 * eB + ETA * ab(g) + TINY
     qp = ab(w) + s
-    nu = k
     u = k
     aq = a2
     rm = r
@@ -622,12 +749,12 @@ def future(X, src, st, cols, t, out):
     last = np.empty(n)
     share = np.zeros(n, bool)
     n1 = n
-    p0, k0, r0_, ru0 = p, k, r, ru
+    p0, k0, r0_ = p, k, r
     for j in range(1, top + 1):
         n2 = cnt[j + 1]
         Cj, Vj, Rj, Uj = CF[j, :n1], VF[j, :n1], RF[j, :n1], UF[j, :n1]
         dd = dead[:n1]
-        # v[j] = p + k z +- r and u[j] = k +- ru, |z| <= s
+        # v[j] = p + k z +- r, |z| <= s
         q = QF[j - 1, :n1]
         p = q * p
         p += d
@@ -641,19 +768,11 @@ def future(X, src, st, cols, t, out):
         rad = ks + r
         ph = p - Vj
         aph = ab(ph)
-        ru = aq * ru
-        ru += rn
-        ru *= UP
-        nu1 = ak + ru
         sm = Rj + rad
         w = sm * UP
         dd |= aph > w
-        w = ru + Uj
-        w *= UP
-        dd |= ak > w
         u = aq * u[:n1]
         u += TF[j - 1, :n1]
-        mn(u, nu1, u)
         u *= UP
         np.minimum(u, Uj, out[3][j - 1, :n1])
         u = out[3][j - 1, :n1]
@@ -687,7 +806,7 @@ def future(X, src, st, cols, t, out):
             n1 = n2
             if not n2:
                 break
-            q, aq, p, k, ak, ks, r, rad, ph, aph, ru, nu1, sm, Cj, Vj, Rj, Uj, d, g, h, rn, qp, nu, rm, rp, hm, hp = (
+            q, aq, p, k, ak, ks, r, rad, ph, aph, sm, Cj, Vj, Rj, Uj, d, g, h, qp, rm, rp, hm, hp = (
                 x[:n2]
                 for x in (
                     q,
@@ -700,8 +819,6 @@ def future(X, src, st, cols, t, out):
                     rad,
                     ph,
                     aph,
-                    ru,
-                    nu1,
                     sm,
                     Cj,
                     Vj,
@@ -710,9 +827,7 @@ def future(X, src, st, cols, t, out):
                     d,
                     g,
                     h,
-                    rn,
                     qp,
-                    nu,
                     rm,
                     rp,
                     hm,
@@ -726,18 +841,15 @@ def future(X, src, st, cols, t, out):
             p = np.where(far, Vj, p)
             k = np.where(far, 0, k)
             r = np.where(far, Rj, r)
-            ru = np.where(far, Uj, ru)
             S1 = ab(Vj) + Rj + aq * (ab(VF[j - 1, :n1]) + RF[j - 1, :n1])
             d = np.where(far, 0, d)
             g = np.where(far, 0, g)
             h = np.where(far, S1 * UP, h)
-            rn = np.where(far, (Uj + aq * UF[j - 1, :n1]) * UP, rn)
             ak = ab(k)
             ks = ak * s[:n1]
             rad = ks + r
             ph = p - Vj
             aph = ab(ph)
-            nu1 = ak + ru
             sm = Rj + rad
         f, c2 = residual(CF[j - 1, :n1], Cj, CF[j + 1, :n1], c0, c1)
         w = Vj * Vj
@@ -749,7 +861,7 @@ def future(X, src, st, cols, t, out):
         a3 = ab(QF[j, :n1])
         ha = rad * rad
         ha *= 0.5 * A
-        sm += VM
+        sm += ab(Vj)
         fac = a3 + 9
         fac *= ETA
         y = aq * qp
@@ -764,15 +876,6 @@ def future(X, src, st, cols, t, out):
         w = ab(f)
         w *= ETA
         h += w
-        y = aq * nu
-        y += nu1
-        y *= fac
-        w = rad * nu1
-        w += aph * ru
-        w *= A2
-        y += w
-        rn *= bb
-        rn += y
         d = b * d
         np.subtract(f, d, d)
         y = A * ph
@@ -790,11 +893,8 @@ def future(X, src, st, cols, t, out):
             d += rh * p0[:n1]
             g -= rh * k0[:n1]
             h += ar * r0_[:n1]
-            rn += ar * ru0[:n1]
         h *= UP
         h += ABS
-        rn *= UP
-        rn += TINY
         if j < 24:
             hp = bb * hp
             hm = bb * hm
@@ -802,7 +902,7 @@ def future(X, src, st, cols, t, out):
             w += A2 * rm
             w *= ks
             hm += w
-        p0, k0, r0_, ru0, qp, nu, aq = p, k, r, ru, sm, nu1, a3
+        p0, k0, r0_, qp, aq = p, k, r, sm, a3
     cut = (last > THETA) & share & (s > 1e-20) & (tau + B * tm > 0.5 * (tau + bt))
     return tuple(np.vstack([z[:-1], w]) for z, w in zip(X, new)) + (Q,), ~dead, cut, mark
 
@@ -864,14 +964,18 @@ def children(X):
         js.append(o)
         c, r = box(l[o], h[o])
         new.append((c, 0 * c, r, np.full(len(o), PAST[m+1])))
+    side = np.repeat([0,1],[len(o) for o in js])
     js = np.concatenate(js)
+    code = ((Q[9,js].astype(np.intp)<<1)+side) % (1<<NS)
     K = min(EDGE, m)
     Y, o = relax(
         tuple(np.vstack([np.concatenate(w), z[:, js]]) for w, z in zip(zip(*new), X)),
         [*range(1, K + 1), *range(K, 0, -1)],
+        code if m+1>=M0+NS else None,
     )
     js = js[o]
     Q = Q[:, js]
+    Q[9] = code[o]
     Q[7] = 0
     return Y + (Q,), js
 
@@ -937,7 +1041,9 @@ def narrow(X):
 def halve(X, o, w):
     """two halves of the mark box"""
     Z = take(X, o)
-    return split(Z[:4], np.full(len(o), len(X[0]) - 1), w[o]) + (np.hstack([Z[4]] * 2),)
+    Q=np.hstack([Z[4]]*2)
+    Q[7]+=1
+    return split(Z[:4], np.full(len(o), len(X[0]) - 1), w[o]) + (Q,)
 
 
 def solve(X, F, t, tol=None, depth=None, gl=None):
@@ -980,7 +1086,7 @@ def solve(X, F, t, tol=None, depth=None, gl=None):
 
 def start():
     """windows for the mark row M0, from the trivial box"""
-    X = (np.zeros((2, 1)), np.zeros((2, 1)), np.array([[XB], [X0]]), np.array([[PAST[1]], [1.0]]), np.zeros((9, 1)))
+    X = (np.zeros((2, 1)), np.zeros((2, 1)), np.array([[XB], [X0]]), np.array([[PAST[1]], [1.0]]), np.zeros((10, 1)))
     F = tuple(np.full((99, 1), w) for w in FILL)
     F[3][:] = AHEAD[1:100,None]
     t = np.array([1])
@@ -1004,7 +1110,7 @@ def start():
     L = min(10, int(t.min()))
     Y = hull(tuple(np.vstack([z, w[:L]]) for z, w in zip(X, F)), m)
     n = Y[0].shape[1]
-    return tuple(z[: m + 1] for z in Y) + (np.zeros((9, n)),), tuple(z[m + 1 :] for z in Y), np.full(n, L)
+    return tuple(z[: m + 1] for z in Y) + (np.zeros((10, n)),), tuple(z[m + 1 :] for z in Y), np.full(n, L)
 
 
 def tile(X, m, p, m2, n2):
@@ -1071,12 +1177,6 @@ def widest(X, m, p):
     R = np.where((i < m) & (i >= m - p), X[2].astype(float), 0.0)
     k = R.argmax(0)
     return k, R[k, np.arange(len(p))]
-
-
-def fine(on):
-    """switch between the two grids; with the fine one, columns have to pass regrid first"""
-    global G, H, VM, ABS
-    G, H, VM, ABS = FINE if on else COARSE
 
 
 def regrid(X):
@@ -1233,11 +1333,11 @@ def search(N, verbose=False):
         src = old//BL
         assert np.array_equal(np.bincount(ptr//BL, minlength=NB),
                               np.array([refs.get(i,0) for i in range(NB)]))
-        assert len(free) >= 32 and not set(free).intersection(refs)
+        assert len(free) >= 15 and not set(free).intersection(refs)
         assert np.all(old%BL < W) and np.all(old>=0)
-        # Choose the 32 blocks with fewest live slots. New blocks are disjoint.
+        # Choose the 15 blocks with fewest live slots. New blocks are disjoint.
         live = np.bincount(src,minlength=NB)
-        victims = sorted(refs,key=lambda i:live[i])[:32]
+        victims = sorted(refs,key=lambda i:live[i])[:15]
         moving = np.isin(src,victims)
         old = old[moving]
         slots = len(old)
@@ -1289,25 +1389,39 @@ def search(N, verbose=False):
     while (
         size
     ):  # keys: (0, number of sites up to the mark, 0 = before the past phase or 1 = before the future pass) or (round, mark row, length)
-        if len(refs) >= 80:
+        if len(refs) >= 62:
             compact()
         big = [k for k in size if size[k] >= (CHUNK // 2 if k[0] > 3 else W)]
         key = max(big) if big else min(size)
-        X = cat(pool.pop(key))
         n = size.pop(key)
         total -= n
         rnd, m, k = key
         ST["batches"] += 1
         w = CHUNK // 2 if rnd > 3 else W
-        if n > w:
-            push(key, take(X, slice(w, None)))
-            X = take(X, slice(0, w))
+        pieces = pool.pop(key)
+        # Consume the same FIFO prefix as concatenation followed by slicing.
+        # Pending tails are disjoint from the prefix, including pointer rows.
+        if n <= w:
+            X = cat(pieces)
+        else:
+            off=0
+            chosen=[]
+            for i,piece in enumerate(pieces):
+                k0=piece[0].shape[1]
+                if off+k0>=w:
+                    chosen.append(take(piece,slice(0,w-off)))
+                    if off+k0>w:push(key,take(piece,slice(w-off,None)))
+                    for tail in pieces[i+1:]:push(key,tail)
+                    break
+                chosen.append(piece)
+                off+=k0
+            X=cat(chosen)
+            assert X[0].shape[1]==w
+        if rnd==0 and k==0:
+            X=tuple(np.ascontiguousarray(z) for z in X)
         if rnd:
             t1 = time.time()
-            f = rnd > FINE_FROM
-            fine(f)
-            X, m, p = close(regrid(X[:4]) if f else X[:4], m, X[4][0], rnd - 1, N)
-            fine(False)
+            X, m, p = close(regrid(X[:4]) if rnd>1 else X[:4], m, X[4][0], rnd - 1, N)
             ST["tclose"] += time.time() - t1
             if rnd < 7:
                 push((rnd + 1, m, len(X[0])), X + (p[None],))
@@ -1342,8 +1456,9 @@ def search(N, verbose=False):
         X[4][8] = b * BL + cols
         # A difficult column close to completion can enter the periodic
         # solver directly. Missing residues are filled by global boxes.
-        if m >= 37:
-            cut &= m + t < N - 4
+        cut &= X[4][7]<3
+        if m >= 38:
+            cut &= m + t < N - 2
         o = np.flatnonzero(cut & ok)
         ok &= ~cut
         length[b, : len(t)] = t
@@ -1363,7 +1478,7 @@ def search(N, verbose=False):
         if len(t):
             q = X[4][6]
             l = m + t
-            early = (m >= 37) & (l >= N - 4) & (l < LM)
+            early = (m >= 38) & (l >= N - 2) & (l < LM)
             done = (l >= LM) | early
             ST["early"] += int(early.sum())
             top = np.where(done, N, l - LATE)
@@ -1377,8 +1492,8 @@ def search(N, verbose=False):
                 if not len(o):
                     continue
                 # All unfinished columns have L>=p+LATE, completed ones
-                # have L>=LM or use the early rule L>=N-4.
-                overlap = (N-4 if m >= 37 else LM) - p
+                # have L>=LM or use the early rule L>=N-2.
+                overlap = (N-2 if m >= 38 else LM) - p
                 o = meets(X, Y, t, p, o, min(LATE, overlap))
                 if len(o):
                     T = int(t[o].max())
@@ -1505,7 +1620,7 @@ def integer_box(X, m, p, j):
     return lo, hi
 
 
-def scalar_test(c, r, F, S):
+def scalar_test(c, r, F, S, K=K):
     """Weighted sum of the periodic equations, including common shift."""
     p = len(c)
     # Approximate transpose solutions with terminal pairs (K,0) and (0,K).
@@ -1553,8 +1668,8 @@ def refine_trace(lo, hi, c, r, F, S):
         forms.append((t, q))
         D = add(D, times(gradient[i], t))
         E = add(E, times(gradient[i], q))
-    # Both multipliers bounded by (21/20)^p imply |trace| <= 2 (21/20)^p.
-    cap = -((-2*K*21**p)//20**p)
+    # Both multipliers bounded by (21/20)^p imply |trace| <= (21/20)^p+(-2/7)^p.
+    cap = -((-K*(147**p+(-40)**p))//140**p)
     e0 = quotient(sub((-cap, cap), E), D)
     for i, (t, q) in enumerate(forms):
         u, v = add(times(t, e0), q)
@@ -1585,19 +1700,73 @@ def separate(X, m, p, j, S):
     return False
 
 
+# Stage 1: an outward intersection, relative to an exactly aligned centre.
+# Input rows are the sites -m through the end, with x_i=C_i+V_i+[-R_i,R_i].
+# There is always an entry for each nonnegative phase 0..p-1 here.
+def compressed(X,m,ps):
+    C,V,R=X
+    n=len(ps)
+    W=int(ps.max())
+    assert m+W<=len(C) and np.all(ps<=W) and np.all(ps>0)
+    anchor=C[m:m+W,:]
+    # This check makes the float-to-integer conversion below exact.
+    test=anchor*2.0**52
+    assert (np.rint(test)==test).all() and np.isfinite(test).all()
+    phase=(np.arange(len(C),dtype=np.int64)[:,None]-m)%ps
+    idx=(phase,np.arange(n)[None,:])
+    d=C-anchor[idx]
+    def nextdown(x):return np.nextafter(x,-np.inf)
+    def nextup(x):return np.nextafter(x,np.inf)
+    low=nextdown(nextdown(nextdown(d)+V)-R)
+    high=nextup(nextup(nextup(d)+V)+R)
+    assert np.isfinite(low).all() and np.isfinite(high).all()
+    L=np.full((W,n),-np.inf)
+    U=np.full((W,n),np.inf)
+    np.maximum.at(L,idx,low)
+    np.minimum.at(U,idx,high)
+    # Every active residue has a finite enclosure. Unused slots stay free.
+    keep=np.flatnonzero(~np.any(L>U,axis=0))
+    assert np.all(np.isfinite(L)[np.arange(W)[:,None]<ps]) and np.all(np.isfinite(U)[np.arange(W)[:,None]<ps])
+    return anchor,L,U,keep
+
+
+def recovered(comp,p,j,K):
+    A,L,H,_=comp
+    # K a power of two, scaling these normal numbers cannot lose bits.
+    a=(A[:p,j]*float(K)).tolist()
+    lo=np.floor(L[:p,j]*float(K)).tolist()
+    hi=np.ceil(H[:p,j]*float(K)).tolist()
+    c=list(map(int,a))
+    return [i+int(t) for i,t in zip(c,lo,strict=True)],[i+int(t) for i,t in zip(c,hi,strict=True)]
+
+
+
+def cheap_test(comp,p,j,S):
+    # Low-cost scalar projection prior to 768-bit trace refinement.
+    K=1<<192
+    lo,hi=recovered(comp,p,j,K)
+    c=[(l+h)//2 for l,h in zip(lo,hi)]
+    r=[h-l for l,h in zip(c,hi)]
+    F=[10*K*K+3*K*c[i-1]-14*c[i]**2-10*K*c[(i+1)%p] for i in range(p)]
+    return scalar_test(c,r,F,S,K)
+
+
 def project():
     kept = []
     for ps, m, X in LEFT:
-        keep = []
-        for j, p in enumerate(ps):
-            # Only period 152 has a sink inside the wider slab.
-            S = INNER if p == 152 else SHIFT
-            if not separate(X, int(m), int(p), j, S):
+        keep=[]
+        assert np.all(ps==ps.astype(np.int64)) and np.all(ps>0) and np.all(ps<=N)
+        comp=compressed(X[:3],m,ps.astype(np.int64))
+        for j in comp[-1]:
+            p=int(ps[j])
+            S=INNER if p==152 else SHIFT
+            if cheap_test(comp,p,j,S):continue
+            ST["retest"]+=1
+            if not separate(X, int(m), p, j, S):
                 keep.append(j)
         if keep:
             kept.append((ps[keep], m, take(X, keep)))
     LEFT[:] = kept
-
 
 def nearby_sink():
     """Certify one sink at a nearby rational a. All bounds in this test are
@@ -1797,11 +1966,11 @@ def verify_family(ring, s0, R):
     t = sum(magnitude(sub(g, z)) for g, z in zip(grad_box, grad))
     defect = solve_linear(c, grad, [band(h)]*p, band(t))
     q = max(map(magnitude, defect))
-    # |trace| <= 1+b^p. The same contraction works for the entire
+    # Here p is even and |trace| <= 1+b^p. The same contraction works for the entire
     # closed range, whether or not the endpoints are attracting.
     assert p == 152
-    lower = K+(K*3**p)//10**p
-    upper = K-((-K*3**p)//10**p)
+    lower = K+(K*(-3)**p)//10**p
+    upper = K-((-K*(-3)**p)//10**p)
     at_center = solve_linear(c, grad, neg_equations(c, s0), sub(band(upper), center))
     offset = max(map(magnitude, at_center))
     assert q*10**20 < K and offset*10**8 < R
@@ -1826,7 +1995,9 @@ def verify_family(ring, s0, R):
 
     plus = endpoint((lower, upper))
     minus = endpoint((-upper, -lower))
-    assert 0 < plus[0] <= plus[1] < s0 < s0+1 < minus[0] <= minus[1]
+    left,right=sorted([plus,minus])
+    assert left[0] <= left[1] < s0 < s0+1 < right[0] <= right[1]
+    assert right[1]<0 or 0<left[0]
     return plus, minus
 
 
@@ -1846,6 +2017,8 @@ def chart(X, m, p, j, ring, R):
         F = [10*K*K+3*K*c[i-1]-14*c[i]**2-10*K*c[(i+1)%p] for i in range(p)]
         refine_trace(lo, hi, c, r, F, SHIFT)
     raise RuntimeError("chart misses a surviving column")
+
+
 
 
 def verify_window(ring, shift):
@@ -1880,7 +2053,11 @@ def main():
     if not __debug__ or np.finfo(np.float64).nmant != 52 or sys.float_info.rounds != 1:
         raise RuntimeError("Need assertions, binary64 and rounding to nearest")
     np.seterr(all="raise", under="ignore")
+    global SUPPORT,SIGNS
     plane_certificate()
+    SUPPORT=live_support()
+    SIGNS=sign_support()
+    print("support",ST["support"],"signs",int((SIGNS[0][0]>SIGNS[1][0]).sum()),flush=True)
     ring, shift = nearby_sink()
     t = search(N)
     t1 = time.time()
@@ -1891,15 +2068,15 @@ def main():
     ST['trace_steps'] = ST['trace_boxes'] = 0
     project()
     remain = sum(len(ps) for ps, _, _ in LEFT)
+    print("768-bit retests",ST["retest"],flush=True)
     print("integer tests excluded %d of %d" % (n - remain, n), file=sys.stderr, flush=True)
     print('trace refinements', ST['trace_steps'], 'on', ST['trace_boxes'], 'columns',
           file=sys.stderr, flush=True)
+    assert remain == 0 and not LEFT
     print("last stage %.1f s, %d unresolved columns" % (time.time() - t1, remain),
           file=sys.stderr)
-    if LEFT:
-        raise SystemExit("undecided columns for the periods %s" % sorted({int(q) for p, _, _ in LEFT for q in p}))
     print("classical multipliers: spectral radius > (21/20)^p for all real cycles of period p <= %d" % N)
-    print("b=3/10, distance to a sink through p=154 in [L,L+1e-61), L =", LOWER)
+    print("b=3/10, distance to a sink through p=158 lies in [L,L+1e-61), L =", LOWER)
     print(json.dumps({"interval": ["0", "1/%d" % (N + 1)]}))
 
 

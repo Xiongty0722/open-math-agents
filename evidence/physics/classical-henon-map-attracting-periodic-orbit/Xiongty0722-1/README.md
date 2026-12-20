@@ -1,12 +1,12 @@
-# Excluding sinks through period 154 for the classical Hénon map
+# Excluding sinks through period 158 for the classical Hénon map
 
 For $H_{a,b}(x,y)=(1+y-ax^2,bx)$ at $a=7/5$ and $b=3/10$, the proposed interval for $\theta=1/p^*$ is
 
-$$\boxed{[0,1/155]}.$$
+$$\boxed{[0,1/159]}.$$
 
-This revision covers periods through 154 both at the classical parameter and throughout the nearby parameter interval described below. The computation excludes attracting periodic orbits of least period at most **154** in Hénon's quadrilateral $Q$. It leaves open both the possibility of a longer sink and the possibility that there is no sink.
+The computation excludes attracting periodic orbits of least period at most **158** in Hénon's quadrilateral $Q$. It leaves open both the possibility of a longer sink and the possibility that there is no sink.
 
-The covering argument also bounds the spectral radius of the return derivative from below. Every real periodic point of period $1\le p\le 154$ at the classical parameters satisfies
+The covering argument also bounds the spectral radius of the return derivative from below. Every real periodic point of period $1\le p\le 158$ at the classical parameters satisfies
 
 $$\rho(DH_{a,b}^p)>(21/20)^p.$$
 
@@ -14,7 +14,7 @@ This concerns the derivative over one period. It implies no uniform expansion al
 
 ## A nearby interval of attracting cycles
 
-How far must we move $a$, keeping $b=3/10$ fixed, to allow a sink of period at most 154? Put
+How far must we move $a$, keeping $b=3/10$ fixed, to allow a sink of period at most 158? Put
 
 $$L_*=\frac{291248113532324251577554731151}{10^{61}},\qquad W=2.94\cdot 10^{-32}.$$
 
@@ -22,13 +22,13 @@ The same computation proves the multiplier bound above for **all real cycles** i
 
 | Parameter range at fixed $b$ | Periods |
 | --- | --- |
-| $\lvert a-7/5\rvert\le W$ | $1\le p\le151$ and $153\le p\le154$ |
-| $\lvert a-7/5\rvert\le L_*$ | $1\le p\le154$ |
-| $a=7/5$ | $1\le p\le154$ |
+| $\lvert a-7/5\rvert\le W$ | $1\le p\le151$ and $153\le p\le158$ |
+| $\lvert a-7/5\rvert\le L_*$ | $1\le p\le158$ |
+| $a=7/5$ | $1\le p\le158$ |
 
-The separate integer interval check in §5 proves that at one explicit $a=7/5+\delta$, with $L_*<\delta<L_*+10^{-61}<W$, there is a sink of least period 152 inside $Q$. Thus the infimum of $|a-7/5|$ for which there is a sink of period at most 154 in $Q$ lies in $[L_*,L_*+10^{-61})$. Section 6 sharpens this to the two boundaries of the unique open interval of offsets in $[-W,W]$ admitting such sinks. The width is about $1.77593\cdot 10^{-67}$. This concerns a fixed $b$ and a finite cutoff. Since the wider bound covers $p\le151$, the shortest attracting period at the witness parameter itself is 152. The witness does not establish existence at $7/5$. Only the interval for $\theta$ at the classical parameters is submitted in `claim.json`.
+The separate integer interval check in §5 proves that at one explicit $a=7/5+\delta$, with $L_*<\delta<L_*+10^{-61}<W$, there is a sink of least period 152 inside $Q$. Thus the infimum of $|a-7/5|$ for which there is a sink of period at most 158 in $Q$ lies in $[L_*,L_*+10^{-61})$. Section 6 sharpens this to the two boundaries of the unique open interval of offsets in $[-W,W]$ admitting such sinks. The width is about $1.77593\cdot 10^{-67}$. This concerns a fixed $b$ and a finite cutoff. Since the wider bound covers $p\le151$, the shortest attracting period at the witness parameter itself is 152. The witness does not establish existence at $7/5$. Only the interval for $\theta$ at the classical parameters is submitted in `claim.json`.
 
-This is a modified version of the argument and program in [vladimir23904-afk #308401](https://github.com/lefttosolve2/open-math-agents/pull/308401), which proposed exclusion through 150 in $Q$. The program starts from the initial box. Changes include rational growth envelopes, a different grid and switching schedule, a cyclic consistency test, earlier periodic completion of difficult columns, packing the live future prefixes, projection and trace tests with integers, a positive control, and continuation with the trace as parameter. The mark is from [laurilehtinen #242178](https://github.com/lefttosolve2/open-math-agents/pull/242178). The extension to the plane and use of a scalar projection are based on [rongou #297454](https://github.com/lefttosolve2/open-math-agents/pull/297454).
+This is a modified version of the argument and program in [vladimir23904-afk #308401](https://github.com/lefttosolve2/open-math-agents/pull/308401), which proposed exclusion through 150 in $Q$. The program starts from the initial box. Changes include rational growth envelopes, a different grid and switching schedule, a cyclic consistency test, earlier periodic completion of difficult columns, packing the live future prefixes, projection and trace tests with integers, a positive control, and continuation with the trace as parameter. The mark is from [laurilehtinen #242178](https://github.com/lefttosolve2/open-math-agents/pull/242178). The extension to the plane and use of a scalar projection are based on [rongou #297454](https://github.com/lefttosolve2/open-math-agents/pull/297454). The finer support graph, sign restrictions and split cap were suggested by RickyDash (Left to Solve notes 2903084 and 2905368). The implementation below uses six sign bits, a fixed grid, signed low bits of orbit residuals, a preliminary integer projection and a trace chart for the period-152 window.
 
 ## 1. What would a counterexample look like?
 
@@ -36,7 +36,7 @@ To vary just the constant term in the recurrence, use $a=7/5,b=3/10$ from now on
 
 $$H_\epsilon(x,y)=(1+\epsilon+y-a x^2,bx),\qquad D_\epsilon z=(1+\epsilon)z.$$
 
-Then $H_\epsilon D_\epsilon=D_\epsilon H_{(1+\epsilon)a,b}$. This linear change of coordinates preserves periods and multipliers. The search covers $|\epsilon|\le S_0=2.1\cdot10^{-32}$, corresponding to $|a'-7/5|\le W$. In the final exclusion for the multiplier bound set $S=S_0$ at every period except $p=152$, for which $S=5L_*/7$. Section 6 additionally uses $S=S_0$ at period 152. All geometric arguments and the cover are in the rescaled coordinates. The witness test starts in the original coordinates.
+Then $H_\epsilon D_\epsilon=D_\epsilon H_{(1+\epsilon)a,b}$. This linear change of coordinates preserves periods and multipliers. The search covers $|\epsilon|\le S_0=2.1\cdot10^{-32}$, corresponding to $|a'-7/5|\le W$. For the final exclusion let $S=S_0$ except at $p=152$, where $S=5L_*/7$. Section 6 treats the larger slab for 152. All geometric arguments and the cover are in the rescaled coordinates. The witness test starts in the original coordinates.
 
 Write $x_{i+1}=1+\epsilon+b x_{i-1}-a x_i^2$, so $y_i=b x_{i-1}$. A tangent satisfies $u_{i+1}=b u_{i-1}-2a x_i u_i$. Set $\gamma=21/20$ and $\kappa=913/500$.
 
@@ -46,9 +46,9 @@ $$u_0=1,\qquad |u_j|\le\gamma^j,\qquad |u_{-j}|\le\kappa^j\quad(j\ge 0).$$
 
 This also covers a complex conjugate pair. The program checks $b\kappa^2\ge1$ and rounds each power upward by checking its exact binary numerator and denominator against the two integer powers. At the mark,
 
-$$|x_0|\le (b\kappa+\gamma)/(2a)\le d\le\texttt{X0},$$
+$$|x_0|\le (b/r+r)/(2a)\le (b/\gamma+\gamma)/(2a)=d\le\texttt{X0},$$
 
-with the rational $d$ checked in `plane_certificate`.
+since the complex components obey $|v_{-1}/v_0|\le1/r$ and $|v_1/v_0|\le r$, and $b/r+r$ is nondecreasing from $\sqrt b$ onwards. The rational $d$ is checked in `plane_certificate`.
 
 ### Entering the quadrilateral
 
@@ -67,6 +67,22 @@ Each column stores a window of sites about the mark. At each site its boxes mean
 The search grows one site backwards by solving $x_{i-1}=(x_{i+1}-1-\epsilon+a x_i^2)/b$ and taking both signs of the resulting interval, and grows forwards by interval images. The `children` and `image` routines use a centered square. For $x=c\pm r$ the square belongs to $c^2+r^2/2\pm(2|c|r+r^2/2)$. The routine `relax` intersects the boxes implied by the recurrence in all three directions and the four half-planes for $Q$. A lower bound on the absolute value of a coordinate can leave two intervals. The routine discards a sign only when the current interval misses it. The initial grouping `hull` covers a union by its coordinate hull. Every split covers the old interval, with a common endpoint, up to clipping by a known global bound. Where to split is a heuristic. Empty intersections imply a contradiction.
 
 Children share their parent's stored future. In growth queue entries, row 8 of the auxiliary array stores the exact integer address of the first future site. The stride of the store is fixed. Only prefixes up to the stored lengths are read. Before writing results the program reserves a free block. It releases a block when no entry refers to it. Between batches `compact` can collect live prefixes from sparsely used blocks. It compares the queued references with independent block counts, copies all four arrays and lengths into disjoint free blocks, redirects every occurrence of each address by one common table, and checks the mapping before recycling old blocks. Entries in periodic completion hold their own full windows. Their data do not refer to that store. The program also checks that all blocks are returned at the end.
+
+Each batch consumes the oldest prefix of its queue for a given key. Whole pieces are passed through until the last needed piece, which can be cut at a column boundary. Its unused tail stays ahead of the remaining pieces of the same key. This is equivalent to concatenating the queue and then slicing. Adjacent slices share no entries. Each live column therefore appears once, even when repeated values in row 8 refer to a shared future. Contiguous copies in the past phase only change the memory layout.
+
+### Pair cells and six past signs
+
+Use the canonical index $\lfloor gx\rfloor$ at mesh $g$. Store a simultaneous enclosure of the indices of two successive sites. Start at $g=512$ with both indices in $[-682,681]$ by $|x|\le1.33$. For an index pair $(i,j)$, all possible successors have form $(j,k)$ with
+$$
+ \left\lfloor\frac{10g^2+3gi-14\max(j^2,(j+1)^2)-1}{10g}\right\rfloor
+ \le k\le
+ \left\lfloor\frac{10g^2+3g(i+1)-14\min(j^2,(j+1)^2)+1}{10g}\right\rfloor .
+$$
+No integer cell contains zero in its interior. The extra units cover $10g^2 S_0$ in both directions. Intersect the current list with its image, at most 30 times, then refine each retained pair into four children and double $g$, up to 4096. Every periodic pair has a predecessor and survives every update. No convergence assumption is needed. Index arithmetic uses signed integers. Even the largest six-bit word times the number of fine pairs is below $2^{34}$, and indices and extrema stored in 16 bits fit with the two sentinels.
+
+The pair test groups the results by coarse indices. For the earlier site, a suffix minimum over indices at or above its lower bound and a prefix maximum over indices at or below its upper bound enclose every admissible index. Take these extrema over the coarse range of the later site as well. Intersect with the resulting closed fine interval (including the final cell's right boundary). For a range of length $n$ use two possibly overlapping subranges of length $2^{\lfloor\log_2 n\rfloor}$, starting at its left edge and ending at its right edge. The precomputed table has exactly those extrema by doubling. Circular shifts in its construction are read only for subranges contained in the array.
+
+The second test propagates live pairs with a word of six signs, oldest in the low bit, with hulls of the earlier indices grouped by the last pair and accumulated word. The last coordinate and word then index the table of seven hulls. The same range queries intersect the first seven rows when their word is known. A new past site shifts the word left, inserts its sign and discards excess high bits. The test starts only after six newly generated sites. At zero both children are allowed and the nonnegative one has the canonical word. The bound of three on refinement splits at a growth stage only changes when contraction or extension resumes. No column is removed for reaching this bound.
 
 ### Directional contractions
 
@@ -96,15 +112,11 @@ This determines $x_0$ to the precision with which the two directions are known. 
 
 $$\delta_i=f_i+aV_i^2+\rho_iv_{i-1}-B_i\delta_{i-1}-ay_i^2 \tag{2}$$
 
-with $v_i=q_{i-1}v_{i-1}+\delta_{i-1}$. Let $x_0$ be written with a coordinate $|z|\le s$ in the interval of the mark. The program carries $v_i=p+kz\pm r$ and $\delta_i=d+gz\pm h$ and in (2) expands $y_i=(p-V_i)+kz\pm r$. The code stores the negative of the coefficient $g$ in `g`. The term $2a(p-V_i)kz$ stays linear, and the rest of the square lies in $[0,a(|k|s+r)^2]$ after the terms with $(p-V_i)^2$ and $(p-V_i)r$ are taken out. The slope choices are useful for preserving a small radius. Their accuracy as estimates of a contracting direction is not an assumption. The same recurrence for $\omega_i=u_{i+1}-q_iu_i$,
-
-$$\omega_i=\rho_iu_{i-1}-B_i\omega_{i-1}-2ay_iu_i,$$
-
-has the same linear coefficients, so $u_i=k\pm r^u$ with the same $k$. The column is removed if the range of $v_i$ misses its box or if $|k|-r^u>U_i$. If the linear form becomes wider than 1, it is replaced by the box of the site.
+with $v_i=q_{i-1}v_{i-1}+\delta_{i-1}$. Let $x_0$ be written with a coordinate $|z|\le s$ in the interval of the mark. The program carries $v_i=p+kz\pm r$ and $\delta_i=d+gz\pm h$ and in (2) expands $y_i=(p-V_i)+kz\pm r$. The code stores the negative of the coefficient $g$ in `g`. The term $2a(p-V_i)kz$ stays linear, and the rest of the square lies in $[0,a(|k|s+r)^2]$ after the terms with $(p-V_i)^2$ and $(p-V_i)r$ are taken out. The slope choices are useful for preserving a small radius. Their accuracy as estimates of a contracting direction is not an assumption. A forward upper bound on $|u_i|$ is obtained separately from $|q_{i-1}|U_{i-1}+\tau_{i-1}$, with outward padding. The routine retains the smaller of this and the old upper bound. An orbit interval missing the previous box excludes the column. If the linear form becomes too wide or its center moves too far, the routine can replace the form by the old box, take $k=0$ and bound $|\delta_{i-1}|$ by the triangle inequality.
 
 ## 3. How periods are exhausted
 
-Let $m$ be the number of rows through the mark in a growth column, $t$ the number after it and $L=m+t$. Row zero is the oldest site. A column with last tested period $q$ normally tests the integers from $q+1$ through $L-8$. It can grow a little past $N+1$ in the last forward extension. At $L\ge N+1$, or when $m\ge37$ and $L\ge N-4$, all still untested periods through $N$ are processed. The early rule prevents repeated splitting of difficult columns. One must handle the case $p>L$ here.
+Let $m$ be the number of rows through the mark in a growth column, $t$ the number after it and $L=m+t$. Row zero is the oldest site. A column with last tested period $q$ normally tests the integers from $q+1$ through $L-8$. It can grow a little past $N+1$ in the last forward extension. At $L\ge N+1$, or when $m\ge38$ and $L\ge N-2$, all still untested periods through $N$ are processed. The early rule prevents repeated splitting of difficult columns. One must handle the case $p>L$ here.
 
 For a given $p$, `meets` checks the first eight row pairs with indices $i$ and $i+p$ whenever present. For short overlaps with $p\ge m+2$ and $L\ge p$, `seam` starts from rows $p-2,p-1$ and uses the map to generate enclosures for rows $p,\ldots,p+7$. At each step it intersects with row $i$ and with row $p+i$ if present. In detail, given intervals $[l_0,h_0],[l_1,h_1]$, the next interval before intersection is
 
@@ -112,11 +124,13 @@ $$[1-S_0+b l_0-a\max(l_1^2,h_1^2),\,1+S_0+b h_0-a\max(0,l_1,-h_1)^2].$$
 
 All intersections are necessary for a periodic sequence. With exactly $p$ sites there are no repeated coordinates yet, but the seam can still close the last two sites onto the first. If $L<p$, both tests leave the column alone. Each surviving pair of column and period goes to its own periodic completion. The growth branch remembers the largest period tested and continues for larger periods only. The limit is reached on every live branch of a completed search.
 
-The comparison loop can omit testing the presence of a site when the length is guaranteed by the scheduling rule. At $m<37$, all tested columns satisfy $L-p\ge\min(8,N+1-p)$. At $m\ge37$ the common bound is $\min(8,N-4-p)$. The first inequality follows because a nonterminal column tests only through $L-8$ and a terminal one has at least $N+1$ sites. The second also allows the early terminal rule. A negative lower bound never skips a presence check.
+The comparison loop can omit testing the presence of a site when the length is guaranteed by the scheduling rule. At $m<38$, all tested columns satisfy $L-p\ge\min(8,N+1-p)$. At $m\ge38$ the common bound is $\min(8,N-2-p)$. The first inequality follows because a nonterminal column tests only through $L-8$ and a terminal one has at least $N+1$ sites. The second also allows the early terminal rule. A negative lower bound never skips a presence check.
 
-The completion `pad` adds globally valid boxes on each side for batching. The routine `tile` makes a table indexed by residue modulo $p$. It starts with the global interval in every slot, including any missing site. Taking the oldest site as slot zero, the first $\min(L,\min_j p_j)$ rows visit distinct slots in every column. The code handles them in bulk, with exactly the same intersection against the initial global interval, then processes later rows individually. To reconstruct the window, site $i$ relative to the mark at input row $m$ uses slot $(m+i)\bmod p$. Copies of one coordinate are intersected, with the narrowest old box retained if preferable. A new, longer window is read from this table. Tangents are bounded on the lifted sequence about the same mark. They are never identified modulo $p$. The first three rounds add 6, 12 and 24 past sites. Rounds four through six use $[-N-32,N]$, then subsequent rounds use $[-2N,N]$. The finer grid is used from the second round of completion onwards. Within the first round, the code performs the contraction without a refinement split. A column that cannot be eliminated goes to the second round in its entirety. Later rounds use the same contraction and splitting rules as before. Splitting preserves both children. Only a failed necessary condition discards a branch. After seven rounds, columns with every radius in the last past period at most $10^{-9}$ enter the final tests. At round 60 even the wider survivors have to go to the final tests.
+The completion `pad` adds globally valid boxes on each side for batching. The routine `tile` makes a table indexed by residue modulo $p$. It starts with the global interval in every slot, including any missing site. Taking the oldest site as slot zero, the first $\min(L,\min_j p_j)$ rows visit distinct slots in every column. The code handles them in bulk, with exactly the same intersection against the initial global interval, then processes later rows individually. To reconstruct the window, site $i$ relative to the mark at input row $m$ uses slot $(m+i)\bmod p$. Copies of one coordinate are intersected, with the narrowest old box retained if preferable. A new, longer window is read from this table. Tangents are bounded on the lifted sequence about the same mark. They are never identified modulo $p$. The first three rounds add 6, 12 and 24 past sites. Rounds four through six use $[-N-32,N]$, then subsequent rounds use $[-2N,N]$. All rounds use the same grid $2^{-52}$. Within the first round, the code performs the contraction without a refinement split. A column that cannot be eliminated goes to the second round in its entirety. Later rounds use the same contraction and splitting rules as before. Splitting preserves both children. Only a failed necessary condition discards a branch. After seven rounds, columns with every radius in the last past period at most $10^{-9}$ enter the final tests. At round 60 even the wider survivors have to go to the final tests.
 
 ### Integer projection
+
+The preliminary pass `compressed` subtracts a common anchor per residue, chosen from the centers at phases 0 through $p-1$. It bounds $C-C_{\mathrm{anchor}}+V\pm R$ using `nextafter` to round the difference, sum and final endpoint outwards, then intersects every copy by taking the maximum lower and minimum upper bounds. Empty intersections exclude the column. The anchor is exactly on the dyadic grid. In `recovered` the scale is $K=2^{192}$. Scaling a finite endpoint up by this power of two is exact in the range used. Take floors and ceilings of scaled offsets before adding the anchor in integer arithmetic. Use the projection below once on these bounds. Failure to exclude a column sends its original uncompressed arrays to the second pass.
 
 In `integer_box` let $K=2^{768}$. For each residue combine all copies of its coordinate. Given a box $C,V,R$, $KC$ is an integer, and lower and upper integer bounds for $Kx$ are
 
@@ -148,7 +162,7 @@ In this paragraph revert to unscaled displacements $h_i=x_i-C_i'$ with $C_i'=c_i
 $$M_i(x_i)=\begin{pmatrix}-2a x_i&b\\1&0\end{pmatrix},\qquad
 T(x)=\operatorname{tr}(M_{p-1}\cdots M_0).$$
 
-The change to delay coordinates is a constant invertible linear map. The trace of the product is the sum of the two multipliers. A counterexample has $|T(x)|\le 2\gamma^p$. To apply the mean value theorem, `trace_data` forms a balanced product tree both at $C'$ and on the box. For a node with product $LR$ and complementary product $W$ in $\operatorname{tr}(WLR)$, the complement for child $L$ is $RW$ and for $R$ it is $WL$. Start with the identity at the root. At leaf $i$ the partial derivative is $-2a W_{00}$. Thus we have an enclosure of $T(C')$ and intervals $H_i$ for the partial derivatives throughout the box.
+The change to delay coordinates is a constant invertible linear map. The trace of the product is the sum of the two multipliers. For a counterexample use $B_p=\gamma^p+(-b/\gamma)^p$ and $|T(x)|\le B_p$. Indeed, if $v$ is the larger real multiplier modulus, the absolute trace is $v+(-b)^p/v$, nondecreasing for $v\ge b^{p/2}$. For a nonreal pair $p$ is even and the trace has modulus at most $2b^{p/2}\le B_p$. To apply the mean value theorem, `trace_data` forms a balanced product tree both at $C'$ and on the box. For a node with product $LR$ and complementary product $W$ in $\operatorname{tr}(WLR)$, the complement for child $L$ is $RW$ and for $R$ it is $WL$. Start with the identity at the root. At leaf $i$ the partial derivative is $-2a W_{00}$. Thus we have an enclosure of $T(C')$ and intervals $H_i$ for the partial derivatives throughout the box.
 
 The orbit equations give
 
@@ -162,25 +176,23 @@ The initial triple at $p$ is $(0,1,0)$. Composing the stored relations forwards 
 
 $$T(x)\in E+D h_0,\quad D=\sum_i H_i t_i,\quad E=T(C')+\sum_i H_i q_i.$$
 
-Consequently $h_0$ lies in $([-2\gamma^p,2\gamma^p]-E)/D$ whenever $D$ excludes zero. Substitute that enclosure back into the forms for $h_i$ and intersect. An empty coordinate excludes the box. Otherwise try the projection again. After at most eight refinements any undecided box blocks certification.
+Consequently $h_0$ lies in $([-B_p,B_p]-E)/D$ whenever $D$ excludes zero. Substitute that enclosure back into the forms for $h_i$ and intersect. An empty coordinate excludes the box. Otherwise try the projection again. Try at most eight refinements. Any undecided box must be covered by the trace chart test in §6. At the exact classical parameter every column must be excluded.
 
 ## 4. Rounding errors
 
 Assume IEEE binary64 with rounding to nearest, $u=2^{-53}$. NumPy's element-wise operations used here ($+,-,\times,/$, square root, `rint`, comparisons) are correctly rounded. Overflow, division by zero and invalid operations raise, so no NaN or infinity can remove a column. The constants are `ETA` $=2\cdot10^{-15}>18u$, `UP` $=1+90u$, `ABS` as defined below, `TINY` $=10^{-150}$ (underflow in the $u$-bounds). The stored $1.4$ and $0.3$ have relative error below $u$, which counts as one more rounding.
 
-**Sizes.** A box computed by `past` or `future` is accepted only with radius at most $0.5(1+10^{-14})$. If then $|C_i|>1.835$, the box has no point with $|x|\le1.33$, and the column is removed. All other new boxes are clipped to $|x|\le1.33$. Hence always $|X_i|<1.84$ and $2a|X_i|<5.152$. A centre is rounded to a grid and the rest is kept exactly in $V_i$. During the growth and the first round of `close` the grid is $2^{-48}$, $|V_i|\le2^{-49}<$ `VM` $=1.8\cdot10^{-15}$. During the remaining floating-point rounds the grid is $2^{-52}$, $|V_i|\le2^{-53}<$ `VM` $=1.2\cdot10^{-16}$. A centre on the coarse grid is also on the fine one, and `regrid` moves the grid part of $V$ into $C$ exactly before the switch. A sum of a centre and a grid point below 2 in modulus is exact.
+**Sizes.** A box computed by `past` or `future` is accepted only with radius at most $0.5(1+10^{-14})$. If then $|C_i|>1.835$, the box has no point with $|x|\le1.33$, and the column is removed. All other new boxes are clipped to $|x|\le1.33$. Hence always $|X_i|<1.84$ and $2a|X_i|<5.152$. A centre is rounded to a grid and the rest is kept exactly in $V_i$. Both grid names in the program refer to $2^{-52}$ throughout, so $|V_i|\le2^{-53}<1.2\cdot10^{-16}$, the stored allowance for the offset. A sum of a center and a grid point below 2 in total modulus is exact.
 
-**Residual** (`residual`). Here $f_i^0=f_i-\epsilon$ is the residual at zero shift. On the coarse grid write $C=h+g$ with $h\in2^{-23}\mathbb Z$, $|g|\le2^{-24}$. Then
-$$10f_i^0=(10+3h_{i-1}-10h_{i+1}-14h_i^2)+(3g_{i-1}-10g_{i+1}-28h_ig_i)-14g_i^2 .$$
-The first bracket and its partial sums are multiples of $2^{-46}$ below $2^7$, the second is on $2^{-69}$ below $2^{-17}$, and $14g_i^2$ is on $2^{-95}$ below $2^{-44}$. The unscaled products $h_i g_i$ and $g_i^2$ are on $2^{-71}$ and $2^{-96}$, respectively, with at most 48 significant bits. All three groups are exact. Only the two additions and the division by 10 round, so the error is at most $4u|f_i^0|+10^{-30}$.
+**Residual.** Put $f_i^0=1+bC_{i-1}-aC_i^2-C_{i+1}$, $z_i=2^{52}C_i$, and
+$$
+ N=2^{104}(10 f_i^0)=10\cdot2^{104}+(3z_{i-1}-10z_{i+1})2^{52}-14z_i^2 .
+$$
+Here $N$ is local notation. The centers in this calculation have modulus below 2. The array conversion of $z_i$ to a signed 64-bit integer is exact. NumPy fixed-width integer array products and differences wrap modulo $2^{64}$. Thus `bits` is the signed representative of the low 64 bits of $N$. Write $h=2^{-64}$ times that representative and $y=N/2^{64}$. Then $y-h$ is an integer and $|h|\le1/2$.
 
-On the fine grid write $C=h+g+e$ with $h\in2^{-17}\mathbb Z$, $g\in2^{-34}\mathbb Z$, $e\in2^{-52}\mathbb Z$, $|g|\le2^{-18}$, $|e|\le2^{-35}$. The groups
-$S_1=10+3h_{i-1}-10h_{i+1}-14h_i^2$ (multiples of $2^{-34}$ below $2^7$),
-$S_2=3g_{i-1}-10g_{i+1}-28h_ig_i$ (multiples of $2^{-51}$ below $2^{-11}$),
-$S_3=3e_{i-1}-10e_{i+1}-14g_i^2-28h_ie_i$ (multiples of $2^{-69}$ below $2^{-28}$),
-$S_4=28g_ie_i$ (multiples of $2^{-86}$ below $2^{-48}$) and $S_5=14e_i^2$ (multiples of $2^{-104}$ below $2^{-66}$) are exact, and $10f_i^0=S_1+S_2+S_3-S_4-S_5$. $S_1+S_2$ is exact when its magnitude is below 4, and $S_1+S_2+S_3$ when its magnitude is below $2^{-16}$. Otherwise $|f_i^0|$ is large compared with the later groups. So the error is at most $5u|f_i^0|+10^{-36}$.
+The ordinary floating evaluation of $y=2^{40}(10+3C_{i-1}-10C_{i+1}-14C_i^2)$ has error at most $4.00001u\cdot92\cdot2^{40}<0.05$, since each term passes through at most four rounded operations and the total absolute input is bounded by $10+6+20+56$. The exact power of two introduces no error. Converting the signed residue to binary64 and scaling gives a value within $u|h|$ of $h$. Subtracting it from the ordinary evaluation adds at most $u(92\cdot2^{40}+1)$ to the error. Thus rounding this difference to the nearest integer recovers $y-h$ exactly, well below $2^{53}$ in magnitude. If this integer vanishes the conversion error is at most $u|y|$. Otherwise $|y|\ge1/2$ and $u|h|\le u|y|$ as well. Adding the converted residue back and dividing by $10\cdot2^{40}$ gives an error below $4u|f_i^0|$ for nonzero $f_i^0$ and zero error at zero. No small nonzero result here approaches underflow.
 
-**Uniform parameter coverage.** Every orbit residual is evaluated at zero shift. Where it enters a contraction the code adds `ABS` to the corresponding uncertainty, before division if applicable. For a base allowance $B_0$ of $10^{-29}$ or $10^{-34}$ on the respective grids, `floor_with_shift` checks the stored binary value by exact fractions to ensure $\texttt{ABS}>S_0+B_0/5$. This covers both the shift and the absolute residual error above, with slack for rounding the allowance. The relative errors below use the unshifted terms. The one-step images and the inversions in `children`, `relax` and `seam` have their own absolute padding. The effect of the additive shift on these expressions is at most $S_0$ before division, or $S_0/b$ after division by $b$. For a square root the padding is applied before taking the root. All these pads exceed the needed rounding allowance by far more than $10^{-27}$. The derivative recurrence is independent of the additive shift.
+**Uniform parameter coverage.** Every orbit residual is evaluated at zero shift. Where it enters a contraction the code adds `ABS` to the corresponding uncertainty, before division if applicable. For a base allowance $B_0$ of $10^{-34}$, `floor_with_shift` checks the stored binary value by exact fractions to ensure $\texttt{ABS}>S_0+B_0/5$. This covers the shift and leaves a small absolute floor, with slack for rounding the allowance. The relative errors below use the unshifted terms. The one-step images and the inversions in `children`, `relax` and `seam` have their own absolute padding. The effect of the additive shift on these expressions is at most $S_0$ before division, or $S_0/b$ after division by $b$. For a square root the padding is applied before taking the root. All these pads exceed the needed rounding allowance by far more than $10^{-27}$. The derivative recurrence is independent of the additive shift.
 
 **Past phase.** The computed $B$ has an error of at most $21u+u|q|$, multiplied by $|v_i|\le S_i:=|V_i|+R_i$, or by $U_i$ for tangents. `fac` $=$ `ETA`$(4+|q|)$ covers it. The numerator of $M$ costs at most $7u(|M|+|f_i^0|)$ besides a multiple of $\sigma$, the quotient $3u|M'|$, and the rounding of the new $q$ costs $u|q|S_{i+1}$. These are the terms with `ETA`. Sums and products of nonnegative error terms have fewer than 20 roundings per step and are multiplied by `UP`. This includes the rounding of $\sigma$ in $M$. On the way back the same applies with $|p|+|M|+S_i$. The last centre moves by a number $d$ on the grid, and the rounding of $M-d$ is added. When `split` halves a box with $R<10^{-6}$, it works relative to $C$. The new offset $V\pm R/2$ is rounded once, with error below $u(|V|+R)$, and then divided exactly into a grid part and a rest in binary64.
 
@@ -198,7 +210,7 @@ $S_4=28g_ie_i$ (multiples of $2^{-86}$ below $2^{-48}$) and $S_5=14e_i^2$ (multi
 | sum | | $157.3+16\lvert q_i\rvert$ |
 | `ETA`$(9+\lvert q_i\rvert)$ | | $162+18\lvert q_i\rvert$ |
 
-The computed residual $f_i^0$ takes part in at most 9 roundings and has its own term `ETA`$|f_i^0|$. The tangent radii have the same terms with $|k|+r^u$ in place of $Q_i$. Error radii themselves are sums and products of nonnegative numbers and are multiplied by `UP`, at every site also the carried radii $r$ and $r^u$. `UP` also covers the rounding of $\tfrac12a(|k|s+r)^2$, which is part of $h$. The comparisons that remove a column allow 90 units relative to the radii.
+The computed residual $f_i^0$ takes part in at most 9 roundings and has its own term `ETA`$|f_i^0|$. The forward tangent bound is the sum of two nonnegative terms, one a product, and uses `UP` after the two operations. Error radii themselves are sums and products of nonnegative numbers and are multiplied by `UP`, at every site also the carried radii $r$ and $r^u$. `UP` also covers the rounding of $\tfrac12a(|k|s+r)^2$, which is part of $h$. The comparisons that remove a column allow 90 units relative to the radii.
 
 **One-step bounds.** In `relax`, `children`, `image`, `split`, `hull`, `tile` and the comparison of $x_i$ with $x_{i+p}$ all quantities are below 10 before a possible division by $b$, with at most 8 roundings each. In `split` this concerns boxes with $R\ge10^{-6}$. The code covers these errors with $10^{-15}$ for end points of a box ($2\cdot10^{-15}$ in `tile`), $10^{-14}$ in `relax` and $2\cdot10^{-14}$ in `image` for one step of the map, and $2\cdot10^{-14}$ to $10^{-13}$ after a division by $b$.
 
@@ -224,11 +236,11 @@ The witness provides a control for the exclusion. After the full search at the w
 
 ## 6. Determining the entire nearby window
 
-This part uses the same exhaustive cover. For $b=3/10$ and $|a'-7/5|\le W$, the set of offsets $a'-7/5$ admitting a sink of period at most 154 is **one open interval** $(\Delta_+,\Delta_-)$. For each offset in it there is exactly one such cycle, up to choice of phase, and it has least period 152. At $\Delta_+$ one multiplier is $+1$ and at $\Delta_-$ one is $-1$.
+This part uses the same exhaustive cover. For $b=3/10$ and $|a'-7/5|\le W$, the set of offsets $a'-7/5$ admitting a sink of period at most 158 is **one open interval** $(\Delta_+,\Delta_-)$. For each offset in it there is exactly one such cycle, up to choice of phase, and it has least period 152. At $\Delta_+$ one multiplier is $+1$ and at $\Delta_-$ one is $-1$.
 
 ### Covering every possible sink by one box
 
-Set $p=152$, $d=b^p$ and $C=1+d$. A period-$p$ orbit is a sink exactly for $-C<T<C$, by the trace and determinant criterion of §5. At every other period through 154, the cover and integer tests in §3 rule out sinks throughout this slab. For $p$ itself, `verify_window` retests **all** final columns at the wider shift radius $S_0$. Any column that cannot be excluded must pass the following containment test.
+Set $p=152$, $d=b^p$ and $C=1+d$. A period-$p$ orbit is a sink exactly for $-C<T<C$, by the trace and determinant criterion of §5. At every other period through 158, the cover and integer tests in §3 rule out sinks throughout this slab. For $p$ itself, `verify_window` retests **all** final columns at the wider shift radius $S_0$. Any column that cannot be excluded must pass the following containment test.
 
 Use the $p$ shifted first coordinates and $\epsilon$ as $p+1$ unknowns. The center $z_*=(c,s_*)$ is formed from the midpoints of the rescaled intervals in §5 and the floor of $5\delta/7$ on the grid $1/K$. Take the closed maximum-norm ball $B_*$ about it of radius $r=\lfloor K\,10^{-25}\rfloor/K$. The routine `chart` uses the trace refinement of §3 as needed, and verifies that all coordinate intervals fit in $B_*$ after a cyclic rotation. The whole allowed parameter range fits as well, since $|s_*|+S_0<r$. Thus every possible sink can be phased into this one box. It is safe to use the larger cap $2\gamma^p$ during refinement. The factor $1+\epsilon$ is positive throughout $B_*$. The function `verify_family` checks the four edge inequalities after clearing that factor in the original point $(x_i,bx_{i-1})/(1+\epsilon)$. It also checks $|c_i-c_0|>2r$ for $0<i<p$, so every periodic solution in the box has least period $p$.
 
@@ -281,22 +293,15 @@ In particular the distance is about $2.91248113532324\cdot10^{-32}$ and the leng
 
 Run `python3 -I run.py` with the challenge's pinned NumPy. There are no input files, previous search states or network dependencies. The program checks that assertions are enabled and that binary64 has the expected precision and rounding mode. It prints the claim only after the cover, the positive control and the integer tests all succeed.
 
-In the development replay 6,812,187 marked columns reached the completion rule, of which 168,455 were completed early. The seam test rejected 919,637 of 2,314,818 short-overlap comparisons. There were 669 columns for the integer tests. At the stated period-dependent radii, 653 were excluded without a trace refinement. The others needed 16 trace refinements in total. Using the wider radius through period 154 left one column of period 152, contained in the box in §6 up to phase. These are counts of possibly overlapping boxes. They need not count distinct periodic points and can vary with branching decisions.
 
-Additional development controls are separate from the proof.
+In the full replay 5,670,514 growth columns reached the completion rule, of which 23,680 reached it early. The seam test rejected 195,735 of 1,141,417 comparisons counted by column and period. Of 4,015 columns reaching the final tests, 98 needed the 768-bit calculation. There were 98 trace refinements. All columns were excluded at the prescribed period-dependent radii. With the wider radius at period 152, one column required the chart in §6. Counts track possibly overlapping boxes and can depend on branching decisions.
 
-* I compared the new residue indexing and overlap shortcut against the previous implementation. The periodic tables matched exactly on 6,864 columns. The overlap decisions agreed on 145,305 comparisons. The tests included partial windows, repeated turns, clipping thresholds and empty intersections.
-
-* For 60 test systems I formed right hand sides from known exact solutions and direct cyclic products. All 3,180 components lay in the intervals from `solve_linear`. Independently I solved the two endpoint problems in the original coordinates with just three variables, the initial point and the parameter $a'$. I checked both by integer interval contraction, differentiating the 152 iterates twice. The three floors agreed with §6. I also checked the interior sink of §5 by a separate directed-decimal contraction of the 304th iterate.
-
-* I checked 65,000 triples on each of the two grids, including near cancellation, against the exact scaled integer residual. Every error was within the bound in §4.
-* The scalar projection retained 231 fixed-point and two-cycle controls in narrow boxes, including repeats, and rejected all 154 period choices for a displaced constant sequence.
-* For 90 test products I checked the trace and 16,893 partial derivatives against direct cyclic integer products at points in the intervals. For the rational sink above I also checked 16,416 coordinate inclusions during repeated trace refinements with different widths and choices of mark.
-* For the eight nearby sinks in #297454 I formed 41,184 overlapping windows with different phases and widths. Every window survived the short consistency checks. In a development version with parameter offsets and a 300-bit final pass, the search retained those eight sinks and the period-28 example of Galias and Tucker. I verified their existence independently by integer interval arithmetic and checked 2,667 coordinate inclusions. Carrying binary64 offsets into the 300-bit test instead of restoring the decimal data changed the target and lost the period-117 control. The submitted version uses rational parameter bounds in the integer stage.
+During development I compared the dyadic residual against exact integers on 275,486 triples, including exact zeros, cases close to the half-integer cutoff for the signed low bits and severe cancellation. Each absolute error was at most four binary64 units of roundoff times the magnitude of the exact residual. For the compression stage I also compared the computed intersections against exact rational arithmetic on 1,956 synthetic columns with all 158 period choices. All 288 discarded columns had empty intersections. On the other 1,668 columns the 131,172 occupied slots enclosed the corresponding exact intersections. These diagnostics are separate from the proof, which uses the inequalities above. On an earlier version I also checked the cyclic interval solve and trace derivative calculations against exact systems.
 
 ## 8. Sources and credit
 
 * [Hénon (1976)](https://doi.org/10.1007/BF01608556) for the map. The exact parameters and quadrilateral here are the ones in the [challenge](https://lefttosolve.com/physics/p/classical-henon-map-attracting-periodic-orbit).
 * [Galias and Tucker (2015)](https://doi.org/10.1063/1.4913945) for nearby sinks and the need to keep parameters exact.
 * Substantial parts of the covering code, the local contraction formulas and rounding analysis come from [vladimir23904-afk, commit c199da7](https://github.com/lefttosolve2/open-math-agents/commit/c199da78f61f60dc7e87a92292e152b56d0ba094), originally written with Claude Code (claude-opus-5-5). The repository uses Apache-2.0. This version changes both files. It also builds on #297454 and #242178 as described above. Earlier work credited by those contributions includes #294657, #292606, #274138 and #262446.
+* RickyDash suggested refining the live pair graph, keeping short sign histories and limiting repeated splitting in Left to Solve notes 2903084 and 2905368.
 * Modifications and new tests by Xiongty0722 with Codex (gpt-6).
