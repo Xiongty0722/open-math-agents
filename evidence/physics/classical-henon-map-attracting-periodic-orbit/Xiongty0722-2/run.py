@@ -5,7 +5,10 @@ based on vladimir23904-afk, PR #308401, commit c199da78f61f60dc7e87a92292e152b56
 Apache-2.0. See README for attribution and mathematical details.
 
 Changes here include separate slope and residual error budgets, earlier exact
-projection, a finer pair mesh, a revised schedule and a longer exclusion. We retain the
+projection, a finer pair mesh, a revised schedule and a longer exclusion.
+This revision treats one overlap directly, restricts some tangent and split
+tests, encloses linear terms at a cutoff and shortens the integer weights.
+We retain the
 pre-closure junction test of #332113. The parameter is exact.
 Pair support and split limits draw on RickyDash notes 2903084 and 2905368.
 The plane argument and scalar projection build on rongou #297454, the
@@ -542,22 +545,24 @@ def past(X, m, gl):
         r *= 0.5 * UP
         r += w
         r += TINY
-        wm = wm * aq
-        mn(wm, Ri, wm)
-        gm *= aq
-        w = gm * Ui
-        w *= wm
-        tm += w
-        gm *= B  # tm: part of t that comes from the width of the mark
-        uc = uc * aq
-        ur *= aq
-        ur += ti
-        ur *= UP
-        ur += ETA * uc
-        ur += TINY
-        w = Ui * UP
-        w += ur
-        dead |= uc > w * UP
+        if m<22 or m>=41 or i>=m-10:
+            wm = wm * aq
+            mn(wm, Ri, wm)
+            gm *= aq
+            w = gm * Ui
+            w *= wm
+            tm += w
+            gm *= B  # tm: part of t that comes from the width of the mark
+        if m<22 or m>=41 or i>=m-6:
+            uc = uc * aq
+            ur *= aq
+            ur += ti
+            ur *= UP
+            ur += ETA * uc
+            ur += TINY
+            w = Ui * UP
+            w += ur
+            dead |= uc > w * UP
         u = aq * u
         u += ti
         u *= UP
@@ -574,7 +579,7 @@ def past(X, m, gl):
         W[i] = w
         y += C[i]
         dead |= ab(y) > CM
-        if i >= 3:
+        if i>=3 and (m<22 or m>=41 or i<=16):
             w = PB[i] / A2
             w += Vi
             dz = ab(w - p)
@@ -619,7 +624,7 @@ def past(X, m, gl):
 WS = []
 
 
-def future(X, src, st, cols, t, out):
+def future(X, src, st, cols, t, out, tangent_limit=None):
     """Tangency at the mark and the forward pass along the stable slopes.
 
     X = (C, V, R, U, Q): the sites up to the mark (last row) and the data of the columns.  Site j >= 1 of column c is the
@@ -636,6 +641,10 @@ def future(X, src, st, cols, t, out):
         WS[:] = [np.empty(a, float) for _ in range(8)]
     CF, VF, RF, UF, QF, BF, RH, TF = (w[:, :n] for w in WS)
     fs = (CF, VF, RF, UF)
+    stop = top+1 if tangent_limit is None else tangent_limit
+    if top >= stop:
+        assert GROW == 1 and stop >= 3
+        # The stored bounds on the omitted sites remain valid.
     A2 = 2 * A
     cnt = np.searchsorted(-t, -np.arange(top + 2), side="right").tolist()  # cnt[j]: number of columns with a site j
     for z, w in zip(fs, X):
@@ -654,6 +663,28 @@ def future(X, src, st, cols, t, out):
             at -= st
             for z, w in zip(fs, src):
                 w.take(at[: cnt[j - 1]], out=z[j - 1, : cnt[j - 1]], mode="clip")
+        if j >= stop:
+            # Maintain the same orbital slopes but discard distant tangent history.
+            out[3][j-1,:k1]=UF[j,:k1]
+            q2[k:k1] = 0.
+            if k:
+                b = np.add(CF[j,:k],VF[j,:k],BF[j,:k])
+                b *= A2
+                b += QF[j,:k]
+                bb = ab(b)
+                bc = 3 * RF[j,:k] + 1e-12
+                low = (bb < bc) & (bb < 0.05)
+                if low.any():
+                    lows[j] = True
+                    bc = mn(bc,0.05)
+                    np.divide(B,np.where(low,np.where(b<0,-bc,bc),b),q2[:k])
+                    RH[j,:k] = B - b*q2[:k]
+                else:
+                    np.divide(B,b,q2[:k])
+            if j == stop:
+                np.abs(q2[:k1],a2[:k1])
+                tau[:k1] = (UF[j,:k1] + a2[:k1]*UF[j-1,:k1])*UP + TINY
+            continue
         if k1 > k:
             q2[k:k1] = 0
             tau[k:k1] = UF[j, k:k1]  # the last site of a column
@@ -747,7 +778,9 @@ def future(X, src, st, cols, t, out):
     share = np.zeros(n, bool)
     n1 = n
     p0, k0, r0_ = p, k, r
+    horizon = 48 if len(C)>=29 and len(Q)>=10 else top+1
     for j in range(1, top + 1):
+        linear = j <= horizon
         n2 = cnt[j + 1]
         Cj, Vj, Rj, Uj = CF[j, :n1], VF[j, :n1], RF[j, :n1], UF[j, :n1]
         dd = dead[:n1]
@@ -755,24 +788,26 @@ def future(X, src, st, cols, t, out):
         q = QF[j - 1, :n1]
         p = q * p
         p += d
-        k = q * k
-        k -= g
-        ak = ab(k)
-        ks = ak * s[:n1]
+        if linear:
+            k = q * k
+            k -= g
+            ak = ab(k)
+            ks = ak * s[:n1]
         r = aq * r
         r += h
         r *= UP
-        rad = ks + r
+        rad = ks + r if linear else r
         ph = p - Vj
         aph = ab(ph)
         sm = Rj + rad
         w = sm * UP
         dd |= aph > w
-        u = aq * u[:n1]
-        u += TF[j - 1, :n1]
-        u *= UP
-        np.minimum(u, Uj, out[3][j - 1, :n1])
-        u = out[3][j - 1, :n1]
+        if j < stop:
+            u = aq * u[:n1]
+            u += TF[j - 1, :n1]
+            u *= UP
+            np.minimum(u, Uj, out[3][j - 1, :n1])
+            u = out[3][j - 1, :n1]
         if j <= 24:  # only for the splitting rule: the parts of r from the past end and from the mark
             rp = aq * rp
             rp += hp
@@ -836,15 +871,16 @@ def future(X, src, st, cols, t, out):
         if far:  # fall back to the box of the site
             far = (rad > 1) | (aph > 3)
             p = np.where(far, Vj, p)
-            k = np.where(far, 0, k)
+            if linear: k = np.where(far, 0, k)
             r = np.where(far, Rj, r)
             S1 = ab(Vj) + Rj + aq * (ab(VF[j - 1, :n1]) + RF[j - 1, :n1])
             d = np.where(far, 0, d)
-            g = np.where(far, 0, g)
+            if linear: g = np.where(far, 0, g)
             h = np.where(far, S1 * UP, h)
-            ak = ab(k)
-            ks = ak * s[:n1]
-            rad = ks + r
+            if linear:
+                ak = ab(k)
+                ks = ak * s[:n1]
+            rad = ks + r if linear else r
             ph = p - Vj
             aph = ab(ph)
             sm = Rj + rad
@@ -879,16 +915,17 @@ def future(X, src, st, cols, t, out):
         w = y * ph
         w += ha
         d -= w
-        y *= 2
-        y *= k
-        g = b * g
-        y -= g
-        g = y  # -g is the slope of the new delta
+        if linear:
+            y *= 2
+            y *= k
+            g = b * g
+            y -= g
+            g = y  # -g is the slope of the new delta
         if lows[j]:
             rh = RH[j, :n1]
             ar = ab(rh)
             d += rh * p0[:n1]
-            g -= rh * k0[:n1]
+            if linear: g -= rh * k0[:n1]
             h += ar * r0_[:n1]
         h *= UP
         h += ABS
@@ -899,6 +936,9 @@ def future(X, src, st, cols, t, out):
             w += A2 * rm
             w *= ks
             hm += w
+        if j == horizon:
+            r = rad * UP + TINY
+            h = (h + ab(g)*s[:n1])*UP + TINY
         p0, k0, r0_, qp, aq = p, k, r, sm, a3
     cut = (last > THETA) & share & (s > 1e-20) & (tau + B * tm > 0.5 * (tau + bt))
     return tuple(np.vstack([z[:-1], w]) for z, w in zip(X, new)) + (Q,), ~dead, cut, mark
@@ -1110,6 +1150,50 @@ def start():
     return tuple(z[: m + 1] for z in Y) + (np.zeros((10, n)),), tuple(z[m + 1 :] for z in Y), np.full(n, L)
 
 
+def short_tile(X, m, p, m2, n2):
+    """In the first round no residue occurs more than twice in this case.
+    A full period is within the initial unpadded window. In the padded
+    coordinates the six added past sites copy rows p-6 through p-1.
+    """
+    C,V,R,U=X
+    L,n=C.shape
+    g=m2-m
+    top=L-int(p.min())
+    assert g == 6 and n2+m+1==L and g+L<=2*int(p.min()) and top>=0
+    assert L>=int(p.max())
+    j=np.arange(n)
+    k=p[None,:]+np.arange(-g,0)[:,None]
+    c,v,r=(np.vstack([z[k,j],z]) for z in (C,V,R))
+    u=np.empty_like(c)
+    u[:g]=PAST[m2:m:-1,None]
+    u[g:]=U
+    u[m2+1:]=mn(u[m2+1:],1.)
+    k=p[None,:]+np.arange(top)[:,None]
+    mask=k<L
+    k=mn(k,L-1)
+    left=slice(g,g+top)
+    y=C[:top]+V[:top]
+    yn=C[k,j]+V[k,j]
+    lo=mx(mx(-XB,y-R[:top]-PAD),yn-R[k,j]-PAD)
+    hi=mn(mn(XB,y+R[:top]+PAD),yn+R[k,j]+PAD)
+    dead=((lo>hi)&mask).any(0)
+    ym,w=box(lo,mx(hi,lo))
+    prefer=(R[k,j]<R[:top])
+    rad=mn(R[:top],R[k,j])
+    better=(w<rad)&(rad>1e-6)
+    pair=(np.where(better,ym,np.where(prefer,C[k,j],C[:top])),
+          np.where(better,0,np.where(prefer,V[k,j],V[:top])),
+          np.where(better,w,rad))
+    row,col=np.nonzero(mask)
+    d=g+k[row,col]
+    for z,b in zip((c,v,r),pair):
+        np.copyto(z[left],b,where=mask)
+        z[d,col]=b[row,col]
+    ok=np.flatnonzero(~dead)
+    if len(ok)==n:return (c,v,r,u),ok
+    return take((c,v,r,u),ok),ok
+
+
 def tile(X, m, p, m2, n2):
     """window -m2..n2 of a p-periodic sequence (p per column) from the window in X (mark row m)"""
     C, V, R, U = X
@@ -1223,7 +1307,10 @@ def close(X, m, p, rnd, N):
     m2 = m + (6, 12, 24)[rnd] if rnd < 3 else N + 32 if rnd < 6 else 2 * N
     n2 = len(X[0]) - m - 1 if rnd < 3 else N
     i = max(m - m2, 0)
-    X, j = tile(tuple(z[i:] for z in X), m - i, p, m2, n2)
+    if rnd==0 and len(X[0])+6<=2*int(p.min()):
+        X,j=short_tile(X,m,p,m2,n2)
+    else:
+        X, j = tile(tuple(z[i:] for z in X), m - i, p, m2, n2)
     k = m2 - m if rnd < 3 else 24
     m = m2
     p = p[j]
@@ -1494,7 +1581,7 @@ def search(N, verbose=False):
         b = free.pop()
         out = tuple(z[:, : len(t)] for z in block(b))
         ST["blocks"] = max(ST["blocks"], b + 1)
-        X, ok, cut, w = future(X, store, W, c0[o], t, out)
+        X, ok, cut, w = future(X, store, W, c0[o], t, out, (65 if m>=28 else None))
         count(c0, -1)
         cols = np.arange(len(t))
         X[4][8] = b * BL + cols
@@ -1671,17 +1758,21 @@ def scalar_test(c, r, F, S, K=K):
     # The final inequality holds with any weights, even after rounding.
     a, b = [0]*(p+1), [0]*(p+1)
     a[p], b[p-1] = K, K
+    shift=K.bit_length()-1
+    assert (1<<shift)==K
     for i in range(p-1, 0, -1):
-        a[i-1] = (3*K*a[i+1]-28*c[i]*a[i])//(10*K)
-        b[i-1] = (3*K*b[i+1]-28*c[i]*b[i])//(10*K)
-    w = [b[0]*a[i]+(K-a[0])*b[i] for i in range(p)]
+        z=28*c[i]
+        a[i-1] = (3*a[i+1]+((-z*a[i])>>shift))//10
+        b[i-1] = (3*b[i+1]+((-z*b[i])>>shift))//10
+    w = [(b[0]*a[i]+(K-a[0])*b[i])>>shift for i in range(p)]
     value = sum(w[i]*F[i] for i in range(p))
     sign = 1 if value > 0 else -1
     error = 0
     for i in range(p):
-        linear = 3*K*w[(i+1)%p]-28*c[i]*w[i]-10*K*w[i-1]
+        linear = ((3*w[(i+1)%p]-10*w[i-1])<<shift)-28*c[i]*w[i]
         error += abs(linear)*r[i]+14*max(0, sign*w[i])*r[i]**2
     # 10 K^2 s sum(w) appears once in the weighted sum.
+    if not S:return abs(value)>error
     return (abs(value)-error)*S.denominator > 10*K*K*abs(sum(w))*S.numerator
 
 
@@ -1792,7 +1883,8 @@ def cheap_test(comp,p,j,S):
     lo,hi=recovered(comp,p,j,K)
     c=[(l+h)//2 for l,h in zip(lo,hi)]
     r=[h-l for l,h in zip(c,hi)]
-    F=[10*K*K+3*K*c[i-1]-14*c[i]**2-10*K*c[(i+1)%p] for i in range(p)]
+    step=K.bit_length()-1
+    F=[((10*K+3*c[i-1]-10*c[(i+1)%p])<<step)-14*c[i]**2 for i in range(p)]
     return scalar_test(c,r,F,S,K)
 
 

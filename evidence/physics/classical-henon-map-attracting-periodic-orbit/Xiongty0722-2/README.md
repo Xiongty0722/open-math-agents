@@ -10,6 +10,8 @@ The endpoint 0 allows $p^*=\infty$. Existence at longer periods remains open. Th
 
 Xiongty0722 with Codex (gpt-6). This modifies both the code and the proof in [Cameron-Lyons #332113](https://github.com/lefttosolve2/open-math-agents/pull/332113), which used a two-sided test at a periodic join to reach 164. That version in turn adapted my [#321429](https://github.com/lefttosolve2/open-math-agents/pull/321429). Section 4 below separates the error budgets for a rounded slope, a divisor and a reconstructed residual. I use these bounds to reduce overestimation, transfer suitably small boxes to integer arithmetic from round 4, change the depth and availability conditions for completion and increase the period limit. I bound a divisor error using its stored value together with the old slope, and use six local rows in each direction of the new-site relaxation. The finer support graph runs through mesh 8192. The proof uses only the map at the specified rational parameters. The nearby example in the diagnostics is a separate test.
 
+The first revision of this contribution timed out in the project sandbox. The revision here keeps all periods and the same error budgets. It evaluates some necessary conditions on fewer rows, retains inherited tangent bounds there, and simplifies long forward sweeps using an outward enclosure of the affine terms. It also handles a single overlap directly in the first completion round and shortens the integer weights. All program paths must still exhaust the queue and leave no undecided terminal column.
+
 ## 1. Marking a candidate
 
 Write $a=7/5$, $b=3/10$. The formulas retain an additive shift $\epsilon$ and bounds $S_0,S$ on its absolute value, with **all three zero** throughout this computation. Thus $H_\epsilon(x,y)=(1+\epsilon+y-a x^2,bx)$ is exactly the classical map.
@@ -72,7 +74,9 @@ $$v_{i+1}=f_i+aV_i^2+bv_{i-1}-2aX_iv_i-ay_i^2,\qquad 0\le ay_i^2\le aR_i^2. \tag
 
 $$v_i=\frac{v_{i+1}-(f_i+aV_i^2+bM-\sigma)}{B}\pm\frac{be+\sigma}{|B|},\qquad |u_i-u_{i+1}/B|\le\frac{bt+2aR_iU_i}{|B|}.$$
 
-If this is worse than the box itself, the relation is reset to $(V_i,0,R_i,U_i)$. If $|B|<10^{-9}$, $B$ is replaced by $10^{-9}$ and the change is added to the error. Going back from the mark, the stored relations give new boxes and bounds. The column is removed if a new range misses the old one, or if the lower bound of $|u_i|$ (the product of the slopes minus the errors) exceeds $U_i$.
+If this is worse than the box itself, the relation is reset to $(V_i,0,R_i,U_i)$. If $|B|<10^{-9}$, $B$ is replaced by $10^{-9}$ and the change is added to the error. Going back from the mark, the stored relations give new boxes and bounds. The column is removed if a new range misses the old one, or if a tested lower bound of $|u_i|$ (the product of the slopes minus the errors) exceeds $U_i$.
+
+For $22\le m_{\rm past}\le 40$, where $m_{\rm past}$ is the zero-based mark index passed to `past`, the test using a **lower** tangent bound is made only at the six rows nearest the mark. Its recurrence starts at the mark, so these six tests have their full inputs. The upper-bound sweep still visits every row. At these lengths the auxiliary estimate of the mark's share in a radius uses up to ten rows, and several split choices use only indices through 16. These estimates select splits only. They never supply an exclusion or an interval radius.
 
 **Future slopes.** From the last site towards the mark, carry $|u_{i+1}-q_iu_i|\le\tau_i$, starting with $q=0$, $\tau=U$. With $B_i=2aX_i+q_i$ and any number $q_{i-1}$, $\rho_i=b-B_iq_{i-1}$,
 
@@ -92,6 +96,18 @@ $$\delta_i=f_i+aV_i^2+\rho_iv_{i-1}-B_i\delta_{i-1}-ay_i^2 \tag{2}$$
 
 with $v_i=q_{i-1}v_{i-1}+\delta_{i-1}$. Let $x_0$ be written with a coordinate $|z|\le s$ in the interval of the mark. The program carries $v_i=p+kz\pm r$ and $\delta_i=d+gz\pm h$ and in (2) expands $y_i=(p-V_i)+kz\pm r$. The code stores the negative of the coefficient $g$ in `g`. The term $2a(p-V_i)kz$ stays linear, and the rest of the square lies in $[0,a(|k|s+r)^2]$ after the terms with $(p-V_i)^2$ and $(p-V_i)r$ are taken out. The slope choices are useful for preserving a small radius. Their accuracy as estimates of a contracting direction is not an assumption. A forward upper bound on $|u_i|$ is obtained separately from $|q_{i-1}|U_{i-1}+\tau_{i-1}$, with outward padding. The routine retains the smaller of this and the old upper bound. An orbit interval missing the previous box excludes the column. If the linear form becomes too wide or its center moves too far, the routine can replace the form by the old box, take $k=0$ and bound $|\delta_{i-1}|$ by the triangle inequality.
 
+**Shortening a growth sweep.** Suppose the growth column has at least 28 rows through the mark. If it extends to site 65 or later, `future` still calculates the stored orbital slopes backwards, with the original divisor safeguards. From site 65 onward the new upper tangent bounds simply copy the old ones. When reaching that site the program takes
+
+$$\tau_{64}=U_{65}+|q_{64}|U_{64}$$
+
+with outward padding. This follows directly by the triangle inequality, even in a column ending exactly there, for which $q_{64}=0$. The usual recurrence works from here down to the mark. Shorter columns in the same batch still start at their own last site.
+
+In a growth column with at least 29 rows through the mark, after completing the step $j=48$ the code can continue without the shared affine variable. At this point the form for $v_j$ is $p_j+k_j z\pm r_j$ and the newly obtained one for $\delta_j$ is $d_j+g_j z\pm h_j$. Replace the corresponding radii by
+
+$$r_j+|k_j|s,\qquad h_j+|g_j|s$$
+
+rounded outwards and set both linear coefficients to zero. Each new interval contains every value of the old form because $|z|\le s$. In particular the previous radius used in a subsequent residual correction includes the absorbed term. Equation (2) and its error bounds now use zero linear terms. If an old box is restored the same triangle bound remains valid. Both shortcuts are confined to growth sweeps. The periodic completion still uses the full tangent and affine recurrences.
+
 ## 3. How periods are exhausted
 
 Let $m$ be the number of rows through the mark in a growth column, $t$ the number after it and $L=m+t$. Row zero is the oldest site. A column with last tested period $q$ normally tests the integers from $q+1$ through $L-8$. It can grow a little past $N+1$ in the last forward extension. At $L\ge N+1$, or when $m\ge41$ and $L\ge N$, all still untested periods through $N$ are processed. The early rule prevents repeated splitting of difficult columns. In particular, every tested period has at least one whole copy present before padding.
@@ -108,11 +124,13 @@ The comparison loop can omit testing the presence of a site when the length is g
 
 The `junction` step runs once for each candidate submitted to the periodic table, in batches of possibly different periods. Number the rows of the padded input column from zero. A padded row is just a global bound at its corresponding integer time. For $d=-6,\ldots,14$, initialize $J_d=[-\texttt{XB},\texttt{XB}]$. Intersect with the orbit boxes at rows $d$ and $d+p$, each only if the row exists. Both rows represent exactly the same coordinate on a prospective periodic orbit. Clipping an array index for a masked-out read has no effect on the intersections. For negative $d$ one can have just a representative from the other end of the period. A missing value imposes no restriction. With at most seven initial padding rows, the window includes at least the first eight original past sites.
 
-For every interior $d$ from left to right and then in reverse, apply `sweep` to $J_{d-1},J_d,J_{d+1}$. Each update follows from $a x_d^2=1+b x_{d-1}-x_{d+1}$, the signs still possible for $x_d$, and membership in $Q$. In particular, when $|x_d|$ must be at least $l$, a sign can be dropped only if the current interval misses that arm. This reasoning also covers coincident residues in small periods. The filter never requires the lifted tangent coordinates to repeat. On survival the **original** column is passed to `tile` unchanged. No precision, sign or uniqueness assumption about a fixed point of the interval sweeps is needed. On rejection a necessary intersection was empty. The two-sided sweep can thus save a much longer periodic contraction.
+For every interior $d$ from left to right and then in reverse, apply `sweep` to $J_{d-1},J_d,J_{d+1}$. Each update follows from $a x_d^2=1+b x_{d-1}-x_{d+1}$, the signs still possible for $x_d$, and membership in $Q$. In particular, when $|x_d|$ must be at least $l$, a sign can be dropped only if the current interval misses that arm. This reasoning also covers coincident residues in small periods. The filter never requires the lifted tangent coordinates to repeat. On survival the **original** column passes unchanged to the general or single-overlap completion routine. No precision, sign or uniqueness assumption about a fixed point of the interval sweeps is needed. On rejection a necessary intersection was empty. The two-sided sweep can thus save a much longer periodic contraction.
 
 The endpoint computation uses the same $2\cdot10^{-15}$ outward pad as `tile`. The passes are ordinary `sweep` calls on clipped boxes, so the error estimates of Section 4 apply at each row. In particular we use the recurrence in both directions, including the division by $b$ to enclose the previous site.
 
 Before the join test, `pad` adds globally valid boxes on each side for batching. In this paragraph $L$ includes padding. The routine `tile` makes a table indexed by residue modulo $p$. It starts with the global interval in every slot, including any missing site. Taking the oldest site as slot zero, the first $\min(L,\min_j p_j)$ rows visit distinct slots in every column. The code handles them in bulk, with exactly the same intersection against the initial global interval, then processes later rows individually. In `tile` the argument $m$ denotes the zero-based row index of the mark after padding. To reconstruct the window, site $i$ relative to the mark uses slot $(m+i)\bmod p$. Copies of one coordinate are intersected, with the narrowest old box retained if preferable. A new, longer window is read from this table. Tangents are bounded on the lifted sequence about the same mark. They are never identified modulo $p$. The first three rounds add 6, 12 and 24 past sites. Rounds four through six use $[-N-32,N]$, then subsequent rounds use $[-2N,N]$. All rounds use the same grid $2^{-52}$. Within the first round, the code performs the contraction without a refinement split. A column that cannot be eliminated goes to the second round in its entirety. Later rounds use the same contraction and splitting rules as before. Splitting preserves both children. Only a failed necessary condition discards a branch. From the end of round 4 onward, columns with every radius in the last past period at most $10^{-9}$ enter the final tests. At round 60 even the wider survivors have to go to the final tests.
+
+**A single overlap.** The first call can use `short_tile` if all $p$ in the batch satisfy $p\le L$ and $L+6\le 2p$. Here $L$ includes the padding already present. Label the original rows $0,\ldots,L-1$. Only rows $i=0,\ldots,L-p-1$ have a second occurrence $i+p$ in that range. They are disjoint pairs. The six new rows, labelled $-6,\ldots,-1$, copy rows $p-6,\ldots,p-1$, which have no other copies in the original window by $L+6\le 2p$. For each original pair we form the padded intersection with the global interval and apply the empty-intersection test. Both rows use the same containing box, either the smaller input box or a padded box around the intersection. Unpaired original rows retain their boxes. Omitting clipping there can only retain additional possibilities. Masked array loads for other columns do not select or remove any row. The global power bounds are used for the new past tangents. Existing rows keep their original tangent bounds with the future additionally capped by one. No tangent is copied using periodicity.
 
 ### Streaming the final checks
 
@@ -143,7 +161,11 @@ With $s$ the sign of $P$ (either sign at zero), a sufficient contradiction is
 
 $$ |P| > 10K^2 S\left|\sum_i w_i\right| + \sum_i \big(|L_i|r_i + 14\max(0,s w_i)r_i^2\big). $$
 
-The same $\epsilon$ enters every row. This matters when the weights change sign. Coincident indices for periods one and two need no exceptions. To make most linear coefficients small, run the approximate transpose recurrence backwards from terminal data $(K,0)$ and $(0,K)$ at sites $(p,p-1)$. For the two resulting arrays $A,B$ use $w_i=B_0 A_i+(K-A_0)B_i$. The combination matches $w_0=w_p$. The rounding of the recurrence does not affect validity since the test checks the actual integer coefficients including every residual.
+The same $\epsilon$ enters every row. This matters when the weights change sign. Coincident indices for periods one and two need no exceptions. To make most linear coefficients small, run the approximate transpose recurrence backwards from terminal data $(K,0)$ and $(0,K)$ at sites $(p,p-1)$. For the two resulting arrays $A,B$ use
+
+$$w_i=\left\lfloor\frac{B_0 A_i+(K-A_0)B_i}{K}\right\rfloor.$$
+
+The endpoint weights still satisfy $w_0=w_p=B_0$. All right shifts on signed Python integers here implement division by a power of two rounded towards negative infinity. For example the recurrence uses $\lfloor(3v_{i+1}+\lfloor-28c_iv_i/K\rfloor)/10\rfloor$, giving exactly $\lfloor(3Kv_{i+1}-28c_iv_i)/(10K)\rfloor$, since $3v_{i+1}$ is integral. Multiplication by $K$ is an exact left shift. Neither the original nor the shortened weights need to approximate an exact solution to any prescribed accuracy. The exclusion uses the actual integer $L_i$ for the weights chosen, including all their residuals. For $S=0$ the shift contribution vanishes identically.
 
 ### Using the trace to reduce the last intervals
 
@@ -220,7 +242,9 @@ In (2) the effect of the divisor error is $(\widehat B_i-B_i)v_i$. For the resid
 
 For the center, $\widehat B_i d$ costs at most four roundings, the term $a(p_i-V_i)^2$ at most eight including the two copies of the subtraction and the succeeding sums. The optional residual product has two. Thus one may use $4.001L+8.001\cdot1.4\cdot2.35+2.001\cdot0.051$ plus second-order terms. For the scaled slope use $3.001L+6.001\cdot2.8\cdot2.35+2.001\cdot0.051$. The next two multiply-adds together use $4.001|q_i|+2.001L+3.001\cdot1.4\cdot2.35+2.001\cdot0.051$. The parts proportional to $\tfrac12 a w_i^2$ are covered by `UP` on its positive radius contribution. All these ceilings fit `ETA`$(9+|q_i|)>u(162+18|q_i|)$.
 
-The residual $\widehat F=\operatorname{fl}(\widehat f_i^0+\operatorname{fl}(aV_i^2))$ has a separate term. Besides its reconstruction there is one sum with the offset correction, up to three additions in (2), and one addition when forming $p_{i+1}$. The overall error is bounded by $9.02u|\widehat F|+10^{-45}$, using $aV_i^2<2.1\cdot10^{-32}$, even if that correction nearly cancels the residual. The program uses $1.35\cdot10^{-15}|\widehat F|$ and `ABS`. After each site the forward tangent bound and the two orbital radii are inflated. The comparison with an old box allows 90 units on the sum of the radii.
+The residual $\widehat F=\operatorname{fl}(\widehat f_i^0+\operatorname{fl}(aV_i^2))$ has a separate term. Besides its reconstruction there is one sum with the offset correction, up to three additions in (2), and one addition when forming $p_{i+1}$. The overall error is bounded by $9.02u|\widehat F|+10^{-45}$, using $aV_i^2<2.1\cdot10^{-32}$, even if that correction nearly cancels the residual. The program uses $1.35\cdot10^{-15}|\widehat F|$ and `ABS`. Updated forward tangent bounds and orbital radii are inflated. The comparison with an old box allows 90 units on the sum of the radii.
+
+**Outward enclosures at the two cutoffs.** The tangent restart and each radius after absorbing a linear term are of the form $a+|b|c$ for stored nonnegative bounds $a,c$. The code inflates each computed sum by `UP` and adds `TINY`. Products, additions and inflation involve fewer than 40 roundings of nonnegative terms. The margins above cover these operations, including the stored sum used for the orbital radius. The new radius feeds the subsequent step, even when the batch loses some columns at the cutoff. Skipping an upper-bound update returns an already valid enclosure. The direct overlap computation uses the same endpoint pads and `box` operation as the general routine.
 
 **One-step bounds.** At a live input $|C+V|<1.84$, $R<1.34$ and $|C+V|+R<2.34$. Indeed a recomputed narrow radius is at most $0.5$ with the center test above. A larger-radius box is made from clipped global endpoints. Even through a thin split the sum changes only by rounding. A live center on the grid plus another grid displacement of total modulus below two is exact. For endpoint formation $C+V\pm R$ the error is below $6u$ in absolute value, including a possible rounding of the enlarged radius in `split`. The pad $10^{-15}$ covers this, or $2\cdot10^{-15}$ in `tile` and `junction`. When forming a box from endpoints its radius is measured from the **rounded** center and inflated. In the direct overlap test the center difference and the final addition of the offset difference cost less than $8u$ absolute. The nonnegative radius sum is inflated separately.
 
@@ -234,21 +258,23 @@ For the added seam pass, an input centre and a radius are each bounded by 2 in a
 
 Run `tools/oma.sh check classical-henon-map-attracting-periodic-orbit` at the repository root, or `python -I run.py` in the standard physics image with assertions enabled. No input files, network, seeds or precomputed orbit data are needed. The last line must give `{"interval": ["0", "1/167"]}`. A failure to finish, an exception, or any remaining column does not certify the claim.
 
-The local search counts below include overlapping enclosures. The main loop took 763 seconds on my Windows machine (Python 3.12.14, NumPy 2.2.6), including the final integer tests, excluding initialization. Two full local runs of the identical program including initialization took 772 and 741 seconds respectively, with different concurrent workloads. Their search counts agreed. The unmodified #332113 program took 666 seconds locally under the load used for the second run. Local timing is independent of the Linux sandbox check.
+The local search counts below include overlapping enclosures. The main loop took 696 seconds on my Windows machine (Python 3.12.14, NumPy 2.2.6), including the final integer tests, excluding initialization. Two local runs of the same program including initialization took 704 and 685 seconds. All search counts agreed. Workloads varied during the runs. These timings are independent of the Linux sandbox check.
 
 | Operation | Count |
 | --- | ---: |
 | Retained fine pair cells | 832,086 |
-| Column-period comparisons | 219,649,981 |
-| Early terminal growth columns | 11,953 |
-| Candidates before `junction` | 2,580,605 |
-| Rejected by `junction` | 778,103 |
-| Terminal columns sent to integer tests | 60,990 |
+| Column-period comparisons | 219,822,058 |
+| Early terminal growth columns | 8,683 |
+| Candidates before `junction` | 2,586,400 |
+| Rejected by `junction` | 778,896 |
+| Terminal columns sent to integer tests | 61,178 |
 | Retested on the finer grid | 144 |
 | Trace refinement steps | 144 |
 | Unresolved columns | 0 |
 
 Diagnostics. With tangent envelopes explicitly allowing expansion, both directional passes retained enclosures at 142,635 sites on a fixed point and the period-two orbit (both starting phases). All 2,656 compatible periodic joins survived and the same number with a shifted copy failed. On 100,000 tests of the residual, including severe cancellation, comparing the binary64 value to the exact integer polynomial gave an error below $1.6u$ relative whenever nonzero. I also used a separate wider-parameter control at cutoff 152. I used the rational period-152 sink of #321429, verified its point inclusion and trace by integer intervals, allowed $|\epsilon|\le21\cdot10^{-33}$ in the search and retained the undecided columns for inspection. The sole such column contained that orbit, after rescaling and cyclic alignment. These checks do not enter the exclusion at the exact parameter.
+
+To exercise the cutoffs in mixed-length batches I ran a further 107,624 site checks with nonconsecutive storage and with NaNs in unused slots. The direct overlap test retained 477,242 prescribed dyadic coordinates across different periods and rejected 2,988 deliberately inconsistent columns. The shortened integer test agreed with an independently evaluated version using ordinary integer division on 1,328 examples at 144 and 288 bits, including periodic points that must survive. A diagnostic with a deliberately unconstrained periodic window verified that the integer tests retained the undecided column and the output guard refused to issue a result. The program also refused to run with assertions disabled.
 
 ## 6. Sources and credit
 
