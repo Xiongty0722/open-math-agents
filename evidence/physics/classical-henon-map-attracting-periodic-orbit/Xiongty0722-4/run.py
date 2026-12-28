@@ -2,6 +2,7 @@
 After #383749 (a663612), #374425 and the period-167 entry #378868.
 Builds a 64-site past bound at a maximum of an open tangent response.
 Uses exact integers at the mark and reuses an 82-site prefix.
+In short sweeps, transport two parameters and bound the nonlinear error.
 Check the local recurrence at the last one or two possible period matches.
 For selected first-round windows, postpone the first 81 future sites.
 At intermediate depths, use either of two enclosing history intervals.
@@ -1966,116 +1967,72 @@ def jet(X,src,st,cols,t,out):
     assert (t[:-1]>=t[1:]).all()
     end=top-JUMP
     for z,w in zip(fs,src):z[1:end+1]=w[cols,JUMP:top].T
-    lows=[False]*(end+1)
-    for j in range(end,0,-1):
-        n1=count[j+JUMP]
-        n2=count[j+JUMP+1]
-        q=QF[j-1]
-        q[n2:n1]=0
-        if not n2: continue
-        b=np.add(CF[j,:n2],VF[j,:n2],BF[j,:n2])
-        b*=A2
-        b+=QF[j,:n2]
-        bb=ab(b)
-        bc=3*RF[j,:n2]+1e-12
-        low=(bb<bc)&(bb<.05)
-        if low.any():
-            bc=mn(bc,.05)
-            np.divide(B,np.where(low,np.where(b<0,-bc,bc),b),q[:n2])
-            RH[j,:n2]=B-b*q[:n2]
-            lows[j]=True
-        else:
-            np.divide(B,b,q[:n2])
-    dq=qt-QF[0]
-    dck=CF[0]-ck
-    dcn=cn-CF[1]
-    p=VF[0]
-    r=RF[0]
-    e=d+J*mid+dcn+qt*dck+dq*p
-    scale=ab(d)+ab(J)*(ab(mid)+er)+ab(dcn)+ab(qt*dck)+(ab(qt)+ab(QF[0]))*(ab(p)+r)
-    h=(H+ab(J)*er+ab(dq)*r+ETA*3*scale+1e-89)*UP
+    # Two signed scalar coefficients for the coordinate at JUMP and
+    # the residual at JUMP+1. Their absolute sum and the remainder
+    # enclose the displacement. Correlation is permitted.
     k-=1
-    qp=ab(p)+r
-    until=0
+    ep0=RF[0]
+    a0=ep0
+    b0=np.zeros(n)
+    p0=VF[0]
+    rem0=b0
+    dc=CF[0]-ck
+    dn=cn-CF[1]
+    p=d+J*mid+dn+qt*(dc+p0)
+    a=qt*a0
+    b=(H+ab(J)*er)*UP+TINY
+    rem=8.e-15*(ab(d)+ab(J)*(ab(mid)+er)+ab(dn)+ab(qt)*(ab(dc)+ab(p0)+a0))+ABS
+    width0=ab(p0)+ep0
     bad=None
+    until=0
     for j in range(1,end+1):
         n1=count[j+JUMP]
         n2=count[j+JUMP+1]
         Cj,Vj,Rj=CF[j,:n1],VF[j,:n1],RF[j,:n1]
-        q=QF[j-1,:n1]
-        aq=ab(q)
-        prev,rprev=p,r
-        p=q*p[:n1]
-        p+=e
-        r=aq*r[:n1]
-        r+=h
+        r=ab(a)+ab(b)
+        r+=rem
         r*=UP
-        ph=p-Vj
-        aph=ab(ph)
-        sm=Rj+r
-        fail=aph>UP*sm
+        r+=TINY
         dst=JUMP+j-1
         use=(r<Rj)&(r<.5)
+        fail=ab(p-Vj)>UP*(r+Rj)
         if bad is not None:
             use&=~bad[:n1]
             fail&=~bad[:n1]
         dead[:n1]|=fail
-        if use.all():
-            off=p
-        else:
-            off=np.where(use,p,Vj)
-        g=grid(off)
-        np.subtract(off,g,out=out[1][dst,:n1])
-        y=np.add(g,Cj,out=out[0][dst,:n1])
-        if y.max()>CM or y.min()<-CM:dead[:n1]|=ab(y)>CM
+        off=p if use.all() else np.where(use,p,Vj)
+        y=grid(off)
+        np.subtract(off,y,out=out[1][dst,:n1])
+        h=np.add(y,Cj,out=out[0][dst,:n1])
+        if h.max()>CM or h.min()<-CM:dead[:n1]|=ab(h)>CM
         out[2][dst,:n1]=np.where(use,r,Rj)
-        # use |u| <= 1 at each omitted future site
-        if not n2: break
-        if n1>n2:
-            p,r,ph,aph,aq,sm,Cj,Vj,e,h,qp=(v[:n2] for v in (p,r,ph,aph,aq,sm,Cj,Vj,e,h,qp))
-
-        if r.max()>1 or aph.max()>3:
-            z=(r>1)|(aph>3)
+        if not n2:break
+        if n2<n1:
+            a,b,rem,p,r,Cj=(v[:n2] for v in (a,b,rem,p,r,Cj))
+        if r.max()>1 or ab(p).max()>3:
+            unreliable=(r>1)|(ab(p)>3)
             if bad is None:bad=np.zeros(n,bool)
-            bad[:n2]|=z
-            p[z]=0
-            r[z]=0
-            ph[z]=0
-            aph[z]=0
-            sm[z]=0
-            e[z]=0
-            h[z]=0
+            bad[:n2]|=unreliable
+            for x in (p,a,b,r,rem):x[unreliable]=0.
         if j>=until:
-            # The active length here counts sites beyond JUMP.
             start=j
             until=min(j+6,end)
             if count[until+JUMP]<n2:
-                for kk in range(j+2,until+1):
-                    CF[kk,count[kk+JUMP]:n2]=0.
+                for kk in range(j+2,until+1):CF[kk,count[kk+JUMP]:n2]=0.
             bundle=batch_force(CF[j-1:until+1,:n2])
         f=bundle[j-start,:n2]
-        f+=A*(Vj*Vj)
-        b=BF[j,:n2]
-        a3=ab(QF[j,:n2])
-        ha=.5*A*r*r
-        sm+=ab(Vj)
-        w=aq*qp
-        w+=sm
-        w*=ETA*(a3+9)
-        w+=A2*aph*r
-        w+=ha
-        h*=ab(b)
-        h+=w
-        h+=1.35e-15*ab(f)
-        e=f-b*e
-        e-=A*ph*ph+ha
-        if lows[j]:
-            rh=RH[j,:n2]
-            e+=rh*prev[:n2]
-            h+=ab(rh)*rprev[:n2]
-        h*=UP
-        h+=ABS
-        qp=sm
+        g=A2*(Cj+p)
+        w=ab(p)+r
+        ha=.7*r*r
+        z=B*rem0[:n2]+ab(g)*rem
+        z+=ha
+        z+=5.e-14*(ab(f)+width0[:n2]+w)+ABS
+        z*=UP
+        p0,p=p,((f+B*p0[:n2])-A*p*(2*Cj+p))-ha
+        a0,a=a,B*a0[:n2]-g*a
+        b0,b=b,B*b0[:n2]-g*b
+        rem0,rem=rem,z
+        width0=w
     if bad is not None:k[bad]=0
     return X,~dead,np.zeros(n,bool),C[-1]
 
