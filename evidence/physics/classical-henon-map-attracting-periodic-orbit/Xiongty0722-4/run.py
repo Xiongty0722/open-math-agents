@@ -1,8 +1,17 @@
 """Hénon map, exact parameter a=7/5, b=3/10. Xiongty0722 with Codex.
 After #383749 (a663612), #374425 and the period-167 entry #378868.
+Builds a 64-site past bound at a maximum of an open tangent response.
+Uses exact integers at the mark and reuses an 82-site prefix.
+Check the local recurrence at the last one or two possible period matches.
+For selected first-round windows, postpone the first 81 future sites.
+At intermediate depths, use either of two enclosing history intervals.
+Group center residuals in fours during past elimination and in sixes
+during unshifted forward sweeps. Each recurrence is still sequential.
 Includes a cyclic test preserving the shared residual across the junction.
 Separates rounding for small translated displacements near the mark.
 Evaluates the translated constant at the mark with 107 fractional bits.
+Uses a second lift, on a 61-bit fractional grid, to resolve the slope
+mismatch at the mark. It retains a separate first-site roundoff allowance.
 Avoids splitting a mark already enclosed to nearly binary64 precision.
 Includes a secondary integer tangent bound and periodic displacement sweep.
 The new part tests a cyclic weighted residual shortly after joining
@@ -28,7 +37,9 @@ marked phase on laurilehtinen #242178.
 We seek a real periodic orbit with spectral radius <= 1, period <= N.
 Use x[i+1] = 1 + b*x[i-1] - a*x[i]^2 and its tangent equation
 u[i+1] = b*u[i-1] - 2*a*x[i]*u[i]. The phase at the mark has u[0]=1,
-|u[i]| <= 1 for i>=0 and |u[-i]| <= (913/500)^i for i>=0.
+|u[i]| <= 1 for i>=0. First use |u[-i]| <= (913/500)^i.
+A separate shorter search permits choosing a new mark with a stronger
+bound through the preceding 64 sites. Extend this one by the inverse recurrence.
 The program keeps the shift s=0 and growth bound gamma=1 explicit.
 
 A group of columns is a tuple X = (C, V, R, U) of arrays (rows = sites, columns = cases):
@@ -79,7 +90,7 @@ M0, EXTRA, LATE = 8, 1, 8
 PM, PN = 6, 12  # candidates for a period are padded to multiples of these sizes
 
 FAR, WIDE = 14, 1e-4  # a past box wider than WIDE, FAR sites after the old end, is split (narrow)
-BLOCKS = 68  # blocks of the store
+BLOCKS = 79  # blocks of the store
 UEND = 94  # farther tangents can use the global upper bound
 FILL = (0.0, 0.0, XB, 2.0**60)  # the trivial box |x| <= 1.33, |u| <= 2^60 (padding for future sites through index 384)
 ST = collections.Counter()
@@ -192,6 +203,29 @@ def residual(c0, c1, c2, p0, p1):
     a += low
     a /= 10<<40
     return a, p2
+
+
+def batch_force(C):
+    """Residual on rows 1 through len(C)-2. No sums between rows."""
+    Z=parts(C)[0]
+    bits=Z[:-2]*(3<<52)
+    bits-=Z[2:]*(10<<52)
+    q=Z[1:-1]*Z[1:-1]
+    q*=14
+    bits-=q
+    low=bits*2.**-64
+    a=3*C[:-2]
+    a+=10
+    a-=10*C[2:]
+    z=C[1:-1]*C[1:-1]
+    z*=14
+    a-=z
+    a*=2.**40
+    a-=low
+    np.rint(a,out=a)
+    a+=low
+    a/=10<<40
+    return a
 
 
 def box(lo, hi):
@@ -452,11 +486,33 @@ def past(X, m, gl):
     PB = [None]
     f2 = np.full(n, -1)
     v2 = np.zeros(n)
-    p0, p1 = parts(C[0]), parts(C[1])
+    # The residual remains rowwise. The elimination below is sequential.
+    PX=parts(C[:m+1])[0]
     for i in range(1, m):
         Ri, Vi, Ui, S1 = R[i], V[i], U[i], S[i + 1]
-        f, p2 = residual(C[i - 1], C[i], C[i + 1], p0, p1)
-        p0, p1 = p1, p2
+        if (i-1)%4==0:
+            h=min(i+4,m)
+            c0,c1,c2=C[i-1:h-1],C[i:h],C[i+1:h+1]
+            p0,p1,p2=PX[i-1:h-1],PX[i:h],PX[i+1:h+1]
+            bits=p0*(3<<52)
+            bits-=p2*(10<<52)
+            sq=p1*p1
+            sq*=14
+            bits-=sq
+            low=bits*2.0**(-64)
+            a=3*c0
+            a+=10
+            a-=10*c2
+            sq=c1*c1
+            sq*=14
+            a-=sq
+            a*=2.**40
+            a-=low
+            np.rint(a,out=a)
+            a+=low
+            block_f=a
+            block_f/=10<<40
+        f=block_f[(i-1)%4]
         b = B * q
         b -= A2 * Y[i]
         ib = ab(b)
@@ -525,6 +581,7 @@ def past(X, m, gl):
         rel.append((M, q, aq, e, t, eo))
         PB.append(b)
     p, r, u = V[m], R[m], U[m]
+    light = 26 <= m <= 40
     uc = u
     wm = wl = r
     tm = arr(n)
@@ -550,6 +607,21 @@ def past(X, m, gl):
         w *= ETA
         r += w
         r += TINY
+        if light and i>=11:
+            # A feasible displacement must belong to both intervals. When
+            # they may meet, either entire interval is an enclosure.
+            dead|=ab(p-Vi)>(r+Ri)*UP+TINY
+            take_box=(r<Ri)&(r<.5)&(ab(p)<.55)
+            p=np.where(take_box,p,Vi)
+            r=np.where(take_box,r,Ri)
+            dy=grid(p)
+            P[i]=p-dy
+            D[i]=dy
+            dead|=ab(C[i]+dy)>CM
+            W[i]=r
+            Z[i]=Ui
+            u=Ui
+            continue
         lo = p - r
         mx(lo, Vi - Ri, lo)
         hi = p + r
@@ -565,7 +637,7 @@ def past(X, m, gl):
         r *= 0.5 * UP
         r += w
         r += TINY
-        if m<22 or m>=41 or (i>=m-10 and not (29<=m<=37)):
+        if not light and (m<22 or m>=41 or i>=m-10):
             wm = wm * aq
             mn(wm, Ri, wm)
             gm *= aq
@@ -573,7 +645,7 @@ def past(X, m, gl):
             w *= wm
             tm += w
             gm *= B  # tm: part of t that comes from the width of the mark
-        if m<22 or m>=41 or i>=m-3:
+        if not light and (m<22 or m>=41 or i>=m-3):
             uc = uc * aq
             ur *= aq
             ur += ti
@@ -583,7 +655,7 @@ def past(X, m, gl):
             w = Ui * UP
             w += ur
             dead |= uc > w * UP
-        if 29<=m<=37 and i<m-5:
+        if light:
             Z[i]=Ui
         else:
             u = aq * u
@@ -602,7 +674,7 @@ def past(X, m, gl):
         W[i] = w
         y += C[i]
         dead |= ab(y) > CM
-        if i>=3 and (m<22 or m>=41 or i<=16):
+        if i>=3 and (i<=9 if light else (m<22 or m>=41 or i<=16)):
             w = PB[i] / A2
             w += Vi
             dz = ab(w - p)
@@ -791,9 +863,19 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
     tau = TF[0]
     Cm, Vm, Rm = C[-1], V[-1], R[-1]
     c0 = parts(Cm)
-    f, c1 = residual(C[-2], Cm, CF[1], parts(C[-2]), c0)
+    f, _ = residual(C[-2], Cm, CF[1], parts(C[-2]), c0)
     B0 = B * q1 - 2 * A * Cm - q2
     eB = ETA / 4 * (B * ab(q1) + 2 * A * ab(Cm) + a2)
+    # Recover 10 B0 on a dyadic grid near cancellation. The modular
+    # numerator has a uniquely determined signed representative here.
+    if len(C)>=25:
+        close0=(ab(q1)<=3)&(a2<=3)&(ab(B0)<=.25)
+        m0=np.rint(np.where(close0,q1,0.)*2.**61).astype(np.int64)
+        p0=np.rint(np.where(close0,q2,0.)*2.**61).astype(np.int64)
+        num=3*m0-(c0[0]*(28<<9))-10*p0
+        exact=num*(.1*2.**-61)
+        B0=np.where(close0,exact,B0)
+        eB=np.where(close0,3.6e-19+4.e-16*ab(exact),eB)
     bt = B * t1
     y = (tau + bt) * UP + eB
     lo = mx((B0 - y) / (2 * A), Vm - Rm)
@@ -801,6 +883,8 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
     dead = lo > hi + ETA * (ab(lo) + ab(hi))
     w = (lo + hi) * 0.5
     s = mx(hi - lo, 0) * 0.5 * UP + ETA * (ab(lo) + ab(hi)) + TINY
+    # Reserve a separate amount for reconstructing the first future site.
+    if len(C)>=25:eB=np.where(close0,eB+4.1e-16*a2,eB)
     mark = w + Cm
     ha = 0.5 * A * s * s
     d = f + B * M1 + w * (B0 - A * w) - ha
@@ -882,6 +966,7 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
     # The direct response of delta to the past error starts at b.
     # A zero here or later invalidates the record.
     if transfer:jac=arr(n,B)
+    until=0
     for j in range(1, top + 1):
         linear = j <= horizon
         n2 = cnt[j + 1]
@@ -977,7 +1062,7 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
                     hp,
                 )
             )
-            c0, c1 = ([x[:n2] for x in y] for y in (c0, c1))
+
         far = big and rad.max() > 1 or aph.max() > 3
         if far:  # fall back to the box of the site
             far = (rad > 1) | (aph > 3)
@@ -998,13 +1083,21 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
             sm = Rj + rad
         if shift and j<=shift+1:
             f=Fd[j-1,:n1]
-            c2=parts(CF[j+1,:n1])
         else:
-            f, c2 = residual(CF[j - 1, :n1], Cj, CF[j + 1, :n1], c0, c1)
+            if j>=until:
+                # Widths decrease. Pad only inactive tails before forming
+                # the elementwise residual for the whole six-row group.
+                start=j
+                until=min(j+6,top)
+                if cnt[until]<n1:
+                    for kk in range(j+2,until+1):
+                        CF[kk,cnt[kk]:n1]=0.
+                bundle=batch_force(CF[j-1:until+1,:n1])
+            f=bundle[j-start,:n1]
         w = Vj * Vj
         w *= A
         f += w
-        c0, c1 = c1, c2
+
         b = BF[j, :n1]
         bb = ab(b)
         a3 = ab(QF[j, :n1])
@@ -1071,7 +1164,7 @@ def future(X, src, st, cols, t, out, tangent_limit=None):
             if j==JUMP:
                 J=jac[:n2]
                 sl=slice(0,n2)
-                # Pay for rounding the 92-factor product and for
+                # Pay for rounding the 83-factor product and for
                 # replacing its exact value by the stored response.
                 rem=mx(h-ab(J)*ep[sl]*(1-1.e-12),0)
                 if linear and j!=horizon:rem+=ab(g)*s[sl]
@@ -1165,8 +1258,8 @@ def extend(X, F, st, cols, t, TM):
     return t, ~dead
 
 
-def children(X):
-    """one more site in the past (both signs); the new columns still need the past phase.  Returns them and their parents"""
+def children(X, eligible=None):
+    """Both signs for each eligible parent. Return new columns and parent indices."""
     C, V, R, U, Q = X
     m = len(C) - 1
     c1 = C[0] + V[0]
@@ -1180,6 +1273,7 @@ def children(X):
     new = []
     js = []
     for l, h, o in ((lo, mn(hi, 0), lo <= 0), (mx(lo, 0), hi, hi >= 0)):
+        if eligible is not None:o=o & eligible
         o = np.flatnonzero(o & (l <= h))
         js.append(o)
         c, r = box(l[o], h[o])
@@ -1247,14 +1341,15 @@ def fold(X, depth, gl=None):
 
 
 def narrow(X):
-    """two halves of every column with a past box that is still wide FAR sites after the old end"""
+    """Bisect a wide history interval, with a stricter test for long histories.
+    Both pieces remain in the queue and both are tested."""
     m = len(X[0]) - 1
-    far = FAR
+    far = 18 if m>=37 else FAR
     if m < far + 3:
         return X
     w = X[2][far : m - 1]
     k = w.argmax(0)
-    o = np.flatnonzero((w[k, np.arange(len(k))] > WIDE) & (X[4][7] == 0))
+    o = np.flatnonzero((w[k, np.arange(len(k))] > (5e-7 if m>=37 else WIDE)) & (X[4][7] == 0))
     if not len(o):
         return X
     z = np.ones(len(k), bool)
@@ -1433,9 +1528,9 @@ LEFT = []
 
 
 def widest(X, m, p):
-    """the widest box among the sites of one period before the mark: row and radius"""
+    """the widest box among p sites ending at max(m,p)-1: row and radius"""
     i = np.arange(len(X[0]))[:, None]
-    R = np.where((i < m) & (i >= m - p), X[2].astype(float), 0.0)
+    R = np.where((i < mx(m,p)) & (i >= m - p), X[2].astype(float), 0.0)
     k = R.argmax(0)
     return k, R[k, np.arange(len(p))]
 
@@ -1585,7 +1680,7 @@ def adjoint(X,m,p,stage):
     ST['dual_ok'+str(stage)]+=int(ok.sum())
     return ok
 
-def extra_join(X,m,p,cache):
+def extra_join(X,m,p,cache,skip=0):
     """Test the remaining part of the cycle against a shared residual."""
     km=cache[11]
     ok=(km>0)&(p>=m+JUMP+3)
@@ -1598,8 +1693,8 @@ def extra_join(X,m,p,cache):
     n=len(P)
     t=int(P.max())
     ii=np.arange(t+1)[:,None]
-    z=ii+JUMP+m
-    z=np.where(z<p[mask],z,z-p[mask])
+    z=ii+JUMP+m-skip
+    z=np.where(z<p[mask]-skip,z,z-(p[mask]-skip))
     # Unused positions in short columns only repeat the mark.
     z=np.where(ii>P,m,z)
     c=C[z,mask]
@@ -1659,20 +1754,29 @@ def extra_join(X,m,p,cache):
     keep[mask[reject]]=False
     return np.flatnonzero(keep)
 
-def close(X, m, p, rnd, N,rec=None):
+def close(X, m, p, rnd, N,rec=None, bank=None):
     """one round for candidates of period p (one value per column): a longer periodic window; returns the survivors"""
     ST["close%d" % min(rnd, 9)] += len(p)
+    skip=0 if bank is None else JUMP-1
+    if skip:
+        assert rnd==0 and m>=PM+7 and len(X[0])+6<=2*int(p.min()-skip)
+        assert p.min()>=m+JUMP+9 and p.min()>=len(X[0])+skip-m-1
+        ST['shortq']+=len(p)
     if rnd==0:
-        keep=junction(X,p)
+        keep=junction(X,p-skip)
         if not len(keep):
             return take(X,keep), m, p[keep]
         X, p = take(X,keep), p[keep]
         rec=rec[:,keep]
-    m2 = m + (6, 12, 24)[rnd] if rnd < 3 else N + 32 if rnd < 6 else 2 * N
+        if skip:addresses=rec[-1].astype(np.int64)
+        rec=rec[:12]
+    m2 = m + (6, 12, 24)[rnd] if rnd < 3 else 146
+    assert m<=m2<=146
     n2 = len(X[0]) - m - 1 if rnd < 3 else N
     i = max(m - m2, 0)
     if rnd==0 and len(X[0])+6<=2*int(p.min()):
-        X,j=short_tile(X,m,p,m2,n2)
+        X,j=short_tile(X,m,p-skip,m2,n2)
+        if skip:addresses=addresses[j]
     else:
         X, j = tile(tuple(z[i:] for z in X), m - i, p, m2, n2)
     k = m2 - m if rnd < 3 else 24
@@ -1683,8 +1787,22 @@ def close(X, m, p, rnd, N,rec=None):
         X, j = relax(X, [*range(1, k + 6), *range(k + 5, 0, -1)])
         p = p[j]
         if rnd==0 and len(p):
-            keep=extra_join(X,m,p,rec[:,j])
-            if len(keep)<len(p):X,p=take(X,keep),p[keep]
+            keep=extra_join(X,m,p,rec[:,j],skip)
+            if skip:
+                addresses=addresses[j][keep]
+                temp=[]
+                for k,(z,b) in enumerate(zip(X,bank)):
+                    y=np.empty((len(z)+skip,len(keep)))
+                    y[:m+1]=z[:m+1,keep]
+                    y[m+1:m+1+skip]=b[addresses,:skip].T
+                    if k==3:mn(y[m+1:m+1+skip],1.,out=y[m+1:m+1+skip])
+                    y[m+1+skip:]=z[m+1:,keep]
+                    temp.append(y)
+                X=tuple(temp)
+                p=p[keep]
+                n2+=skip
+                ST["expanded"]+=len(p)
+            elif len(keep)<len(p):X,p=take(X,keep),p[keep]
     if not len(p):
         return X, m, p
     Q = arr((9, len(p)))
@@ -1747,7 +1865,7 @@ def contacts(X,out,cols,t,q,top):
     return o,p
 
 
-def emit_windows(X,out,cols,t,m2,jet_mode,store,W,o,p,push):
+def emit_windows(X,out,cols,t,m2,jet_mode,store,W,o,p,push,used):
     if not len(o):return
     m=len(X[0])
     offset=m2+1-m
@@ -1764,29 +1882,39 @@ def emit_windows(X,out,cols,t,m2,jet_mode,store,W,o,p,push):
         if jet_mode:
             prefix=X[4][22,a].astype(np.int64)
         amount=len(a)
-        blank=np.arange(first,T)[:,None]>=lengths
+        skip=0
+        if jet_mode and m2>=PM+7 and p[same].min()>=max(m2+JUMP+9,n2) and lengths.min()>JUMP:
+            assert JUMP<=UEND
+            skip=JUMP-1
+            cold=X[4][22,a].astype(np.int64)
+            used.append(cold)
+        active=max(first,skip)
+        blank=np.arange(active,T)[:,None]>=lengths
         window=[]
         for k,(x,w,f,z) in enumerate(zip(X,out,FILL,store)):
-            box=np.empty((m2+1+n2,amount),order='C')
+            box=np.empty((m2+1+n2-skip,amount),order='C')
             box[:offset]=PAST[m2:m-1:-1,None] if k==3 else f
             box[offset:m2+1]=x[:,a]
             fwd=box[m2+1:]
-            if jet_mode:
+            if skip and jet_mode:
+                fwd[0]=z[prefix,skip]
+            elif jet_mode:
                 if k==3:
                     stop=min(first,UEND)
                     fwd[:stop]=z[prefix,:stop].T
                     fwd[stop:first]=1.
                 else:fwd[:first]=z[prefix,:first].T
-            fwd[first:T]=w[first:T,loc]
-            fwd[first:T][blank]=f
-            fwd[T:]=f
+            fwd[active-skip:T-skip]=w[active:T,loc]
+            fwd[active-skip:T-skip][blank]=f
+            fwd[T-skip:]=f
             window.append(box)
         meta=np.vstack([p[same][None],X[4][10:22,a]])
-        push((1,m2,m2+1+int(n2)),tuple(window)+(meta,))
+        if skip:meta=np.vstack((meta,cold))
+        push((1,m2,(-1 if skip else 1)*(m2+1+int(n2))),tuple(window)+(meta,))
 
-JUMP=91
+JUMP=82
 LIMIT=0.6
-REUSE=6
+REUSE=9
 
 
 def filter_jet(X):
@@ -1868,7 +1996,7 @@ def jet(X,src,st,cols,t,out):
     h=(H+ab(J)*er+ab(dq)*r+ETA*3*scale+1e-89)*UP
     k-=1
     qp=ab(p)+r
-    c0,c1=parts(CF[0]),parts(CF[1])
+    until=0
     bad=None
     for j in range(1,end+1):
         n1=count[j+JUMP]
@@ -1905,7 +2033,7 @@ def jet(X,src,st,cols,t,out):
         if not n2: break
         if n1>n2:
             p,r,ph,aph,aq,sm,Cj,Vj,e,h,qp=(v[:n2] for v in (p,r,ph,aph,aq,sm,Cj,Vj,e,h,qp))
-            c0,c1=([v[:n2] for v in row] for row in (c0,c1))
+
         if r.max()>1 or aph.max()>3:
             z=(r>1)|(aph>3)
             if bad is None:bad=np.zeros(n,bool)
@@ -1917,8 +2045,15 @@ def jet(X,src,st,cols,t,out):
             sm[z]=0
             e[z]=0
             h[z]=0
-        f,c2=residual(CF[j-1,:n2],Cj,CF[j+1,:n2],c0,c1)
-        c0,c1=c1,c2
+        if j>=until:
+            # The active length here counts sites beyond JUMP.
+            start=j
+            until=min(j+6,end)
+            if count[until+JUMP]<n2:
+                for kk in range(j+2,until+1):
+                    CF[kk,count[kk+JUMP]:n2]=0.
+            bundle=batch_force(CF[j-1:until+1,:n2])
+        f=bundle[j-start,:n2]
         f+=A*(Vj*Vj)
         b=BF[j,:n2]
         a3=ab(QF[j,:n2])
@@ -1987,12 +2122,73 @@ def potential(X,store,W,c0,t,N,steps):
     for i in range(1,4):
         ok[:-i]&=(L[i+1:]<=ph[i])&(H[i+1:]>=pl[i])
     out[a]=ok.any(0)
+    # Additional consistency test at a small number of possible joins.
+    # The earliest retained predecessor is four sites before X[0].
+    # Discard a growth column only after every remaining period fails.
+    if len(a)>=64:
+        num=ok.sum(0)
+        j,u=np.nonzero(ok & (num<=2))
+        ST['bridge_attempt']+=len(j)
+        if len(j):
+            row=j[None,:]+np.arange(-3,4)[:,None]
+            index=np.clip(row,0,len(L)-1)
+            g=L[index,u]
+            h=H[index,u]
+            missing=(row<0)|(row>=len(L))
+            g[missing]=-XB
+            h[missing]=XB
+            mx(g[4:],pl[:3,u],out=g[4:])
+            mn(h[4:],ph[:3,u],out=h[4:])
+            dead=(g>h).any(0)
+            mx(g,h,out=h)
+            sweep(g,h,dead,(5,4,3,2,1,1,2,3,4,5),polygon=False)
+            ok[j,u]=~dead
+            ST['bridge_out']+=int(dead.sum())
+            w=ok.any(0)
+            ST['bridge_last']+=int((out[a]&~w).sum())
+            out[a]=w
     ST['tryclose']+=len(a)
     ST['nearclose']+=int((~out).sum())
     return out
 
 
-def search(N, verbose=False):
+# For a normalized Floquet mark, force a larger open impulse
+# at a site at least BACK steps from the origin.
+BACK=64
+def open_impulse(out,cols,t):
+    assert len(cols)==len(t) and t.min()>=1
+    proven=np.zeros(len(cols),bool)
+    count=t-1
+    rows=int(count.max())
+    on=np.arange(rows)[:,None]<count
+    c,v,r=(np.where(on,z[:rows,cols],0.) for z in out[:3])
+    assert (ab(c)<2).all() and (ab(v)<=VM).all() and VM<1/G
+    assert (r>=0).all() and (r<2).all()
+    z=(c*G).astype(np.int64)
+    assert (z==c*G).all()
+    d=np.ceil(r*G).astype(np.int64)+1
+    B0=1<<52
+    assert G==B0
+    for ix,(l,h,n) in enumerate(zip((z-d).T.tolist(),(z+d).T.tolist(),count.tolist(),strict=True)):
+        if n+1<BACK:continue
+        a=b=0
+        u=w=cap=1<<96
+        for i,(x,y) in enumerate(zip(l[:n],h[:n],strict=True),2):
+            q=x*u,x*w,y*u,y*w
+            lo=(3*B0*a-28*max(q))//(10*B0)
+            hi=-((28*min(q)-3*B0*b)//(10*B0))
+            assert lo<=hi
+            a,b,u,w=u,w,lo,hi
+            if i<BACK:
+                cap=max(cap,-lo,hi)
+            elif max(lo,-hi)>cap:
+                proven[ix]=True
+                ST["launch"]+=1
+                ST["latest"]=max(i,ST["latest"])
+                break
+    return proven
+
+def search(N, verbose=False, launch=False):
     LM = N + EXTRA
     W = CHUNK
     pool = {}
@@ -2040,9 +2236,10 @@ def search(N, verbose=False):
 
     def compact():
         """Move live future columns out of sparse blocks. Call between batches only."""
-        # Only growth entries hold pointers. All other queue keys store full
-        # windows. Reconstruct the counts independently before moving anything.
+        # Growth entries have two pointers, deferred first-round windows
+        # each have one. Rebuild all counts from pending entries before moving.
         pending = [y[4][i] for key,group in pool.items() if not key[0] for y in group for i in (8,22)]
+        pending.extend(y[4][-1] for key,group in pool.items() if key[0]==1 and key[2]<0 for y in group)
         ptr = np.concatenate(pending).astype(np.int64)
         # Slots are numbered densely in the first row of each block.
         blk,off=divmod(ptr,BL)
@@ -2110,7 +2307,7 @@ def search(N, verbose=False):
             ST['lastlog']=int(time.time()-t0)
             print("progress",ST['lastlog'],"s",ST['batches'],"batches",ST['future'],"forward",
                   ST['done'],"completed",ST['left'],"integer",ST['retest'],"trace",file=sys.stderr,flush=True)
-        if len(refs) >= 55:
+        if len(refs) >= 68:
             compact()
         big = [k for k in size if size[k] >= (CHUNK // 2 if k[0] > 3 else W)]
         key = max(big) if big else min(size)
@@ -2142,7 +2339,10 @@ def search(N, verbose=False):
             X=tuple(np.ascontiguousarray(z) for z in X)
         if rnd:
             t1 = time.time()
-            X, m, p = close(regrid(X[:4]) if rnd>1 else X[:4], m, X[4][0].astype(np.int64), rnd - 1, N,X[4][1:] if rnd==1 else None)
+            use_bank=rnd==1 and k<0
+            if use_bank:discard=X[4][-1].astype(np.int64)
+            X, m, p = close(regrid(X[:4]) if rnd>1 else X[:4], m, X[4][0].astype(np.int64), rnd - 1, N,X[4][1:] if rnd==1 else None,store if use_bank else None)
+            if use_bank:count(discard,-1)
             ST["tclose"] += time.time() - t1
             if rnd < 4:
                 push((rnd + 1, m, len(X[0])), X + (p[None],))
@@ -2228,7 +2428,19 @@ def search(N, verbose=False):
             X = take(X, ok)
             cols = cols[ok]
             t = t[ok]
-        if len(t):
+        if launch:
+            assert not rnd and k==1 and m<=32
+            if len(t) and m>=22:
+                win=open_impulse(out,cols,t)
+                ST["window"+str(m)]+=len(win)
+                ST["win"+str(m)]+=int(win.sum())
+                X=take(X,~win)
+            if X[0].shape[1]:
+                assert m<32,("launch backlog",X[0].shape[1])
+                X,_=children(X)
+                push((0,m+1,0),X)
+                used.append(qrefs(X))
+        elif len(t):
             q = X[4][6]
             l = m + t
             early = (m >= 41) & (l >= N) & (l < LM)
@@ -2239,10 +2451,17 @@ def search(N, verbose=False):
             m2 = -(-(m - 1) // PM) * PM
             ST["maxm"] = max(ST["maxm"], m)
             o,periods=contacts(X,out,cols,t,q,top)
-            emit_windows(X,out,cols,t,m2,k==2,store,W,o,periods,push)
+            emit_windows(X,out,cols,t,m2,k==2,store,W,o,periods,push,used)
             q[:] = mx(q, top)
             ST["done"] += int(done.sum())
-            if done.any():
+            # Use the same unfinished columns directly in both sign lists.
+            if done.any() and m>=23:
+                if not done.all():
+                    Y,_=children(X,~done)
+                    push((0, m + 1, 0), Y)
+                    used.append(qrefs(Y))
+                X=take(X,slice(0,0))
+            elif done.any():
                 X = take(X, ~done)
             if X[0].shape[1]:
                 X, _ = children(X)
@@ -2255,12 +2474,13 @@ def search(N, verbose=False):
                 end=min(tops,len(z))
                 z[first:end,:nt]=w[first:end]
             count(used, 1)
-        else:
+        if b not in refs:
             free.append(b)
         count(allold,-1)
         assert len(refs)+len(free)==NB and set(free).isdisjoint(refs)
         if verbose and ST["batches"] % verbose == 0:
             print("%.0f s" % (time.time() - t0), key, n, "waiting", total, len(size), dict(ST), flush=True)
+    assert not pool and total==0
     if refs or sorted(free) != list(range(NB)):
         raise RuntimeError("store: the counts do not close")
     return time.time() - t0
@@ -2489,8 +2709,18 @@ def recovered(comp,p,j,K):
 
 
 # Local tangent bounds at a marked phase, all quantities scaled by K.
-DLOCAL = 50
-UC = [-((-913**j)//(500**j)) for j in range(DLOCAL+1)]
+DLOCAL = 64
+UC = [16**max(0,j-BACK) for j in range(DLOCAL+1)]
+
+def use_impulse_bounds():
+    global PAST
+    assert (1+2*Fraction(7,5)*Fraction(133,100))/Fraction(3,10)<16
+    assert 1<=DLOCAL<=146 and ST['launch']>0
+    assert BACK==64 and 146-BACK<=86
+    PAST=np.array([float(16**max(0,i-BACK)) for i in range(147)])
+    assert all(int(PAST[i])==16**max(0,i-BACK) for i in range(len(PAST)))
+    assert all(UC[i]==int(PAST[i]) for i in range(DLOCAL+1))
+
 def local_mark(c,r,K):
     assert GROW==1 and len(c)>DLOCAL
     q,t=0,K*UC[DLOCAL]
@@ -2601,7 +2831,11 @@ def main():
     global PAIRS
     del PAIRS
     print("support",ST["support"],"signs",int((SIGNS[0][0]>SIGNS[1][0]).sum()),flush=True)
-    t = search(N)
+    t = search(N,launch=True)
+    assert ST["launch"] and ST["latest"]>=BACK
+    print("launch",ST["launch"],ST["latest"],t,flush=True)
+    use_impulse_bounds()
+    t+=search(N)
     n = ST["left"]
     print("seconds %.0f, counts %s" % (t, dict(ST)), file=sys.stderr, flush=True)
     assert not LEFT
