@@ -73,13 +73,13 @@ G, VM, ABS = 2.0**52, 1.2e-16, floor_with_shift(1e-34)
 UP = 1 + 1e-14  # 90 units: rounds sums and products of nonnegative numbers up
 # settings that affect only the speed
 THETA = 0.3  # the future is extended while the last radius is below this
-EXT, EDGE, DEPTH, CLOSING, CHUNK = 12, 6, 2, 4, 3072
+EXT, EDGE, DEPTH, CLOSING, CHUNK = 12, 6, 2, 4, 2520
 # sites before the mark at the start; windows of length p + LATE (at the end p + EXTRA) close period p
 M0, EXTRA, LATE = 8, 1, 8
 PM, PN = 6, 12  # candidates for a period are padded to multiples of these sizes
 
 FAR, WIDE = 14, 1e-4  # a past box wider than WIDE, FAR sites after the old end, is split (narrow)
-BLOCKS = 57  # blocks of the store
+BLOCKS = 68  # blocks of the store
 UEND = 94  # farther tangents can use the global upper bound
 FILL = (0.0, 0.0, XB, 2.0**60)  # the trivial box |x| <= 1.33, |u| <= 2^60 (padding for future sites through index 384)
 ST = collections.Counter()
@@ -2110,7 +2110,7 @@ def search(N, verbose=False):
             ST['lastlog']=int(time.time()-t0)
             print("progress",ST['lastlog'],"s",ST['batches'],"batches",ST['future'],"forward",
                   ST['done'],"completed",ST['left'],"integer",ST['retest'],"trace",file=sys.stderr,flush=True)
-        if len(refs) >= 47:
+        if len(refs) >= 55:
             compact()
         big = [k for k in size if size[k] >= (CHUNK // 2 if k[0] > 3 else W)]
         key = max(big) if big else min(size)
